@@ -156,7 +156,7 @@ export type ShopCategory =
   | 'Wigs'
   | 'Handbags'
   | 'Accessories'
-  | 'Hair Care'
+  | 'Hair Products'
 
 export type StockStatus = 'in-stock' | 'low-stock' | 'sold-out'
 
@@ -205,7 +205,7 @@ export const SHOP_CATEGORIES: ShopCategory[] = [
   'Wigs',
   'Handbags',
   'Accessories',
-  'Hair Care',
+  'Hair Products',
 ]
 
 export type SalonState = {
@@ -427,9 +427,39 @@ export const DEFAULT_SALON_STATE: SalonState = {
       active: true,
     },
     {
+      id: 'prod-hydrating-shampoo',
+      name: 'Sulfate-Free Hydrating Shampoo',
+      category: 'Hair Products',
+      price: 26,
+      description: 'Gentle moisture-rich cleanser infused with hibiscus, aloe, and shea to cleanse scalp, braids, and extensions without stripping.',
+      tag: 'Salon Formula',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+    {
+      id: 'prod-moisture-lotion',
+      name: 'Silk Moisture Hair & Scalp Lotion',
+      category: 'Hair Products',
+      price: 28,
+      description: 'Lightweight botanical hydrating lotion for daily shine, softness, detangling, and frizz control on natural hair or weaves.',
+      tag: 'Daily Moisture',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+    {
+      id: 'prod-braiding-gel',
+      name: 'Maximum Hold Braiding & Edge Gel',
+      category: 'Hair Products',
+      price: 22,
+      description: 'Clean, flake-free sculpting gel for crisp partings, long-lasting braided styles, and humidity-proof sleek edges.',
+      tag: 'Flake-Free',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+    {
       id: 'prod-scalp-elixir',
       name: 'Botanical Scalp & Edge Elixir',
-      category: 'Hair Care',
+      category: 'Hair Products',
       price: 34,
       description: 'Rosemary, batana, and jojoba oil blend to nourish braids, locs, and natural edges.',
       stockStatus: 'in-stock',

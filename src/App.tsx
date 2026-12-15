@@ -748,10 +748,10 @@ export default function App() {
                     NK Women&apos;s Boutique
                   </div>
                   <h2 className="mt-3 text-[clamp(30px,4vw,46px)] font-semibold tracking-[-0.03em] leading-[1.1] text-black">
-                    Hair extensions, wigs, handbags &amp; accessories.
+                    Hair extensions, wigs, handbags &amp; hair products.
                   </h2>
                   <p className="mt-3 max-w-[540px] text-[15px] leading-[1.6] text-black/65">
-                    Curated exclusively for women — raw bundling extensions, HD lace wigs, boutique handbags, silk bonnets, and beauty essentials available for salon pickup or delivery.
+                    Curated exclusively for women — raw bundling extensions, HD lace wigs, boutique handbags, accessories, shampoos, moisturizing lotions, and braiding gels available for salon pickup or delivery.
                   </p>
                 </div>
 

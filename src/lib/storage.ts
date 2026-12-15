@@ -60,7 +60,13 @@ function normalizeSalonState(parsed: Partial<SalonState> | null | undefined): Sa
       ...(parsed.heroVideo ?? {}),
     },
     gallery: Array.isArray(parsed.gallery) ? parsed.gallery : defaults.gallery,
-    products: Array.isArray(parsed.products) ? parsed.products : defaults.products,
+    products: Array.isArray(parsed.products)
+      ? parsed.products.map((item) => ({
+          ...item,
+          category:
+            (item.category as string) === 'Hair Care' ? 'Hair Products' : item.category,
+        }))
+      : defaults.products,
     discounts: Array.isArray(parsed.discounts) ? parsed.discounts : defaults.discounts,
     updates: Array.isArray(parsed.updates) ? parsed.updates : defaults.updates,
     services: Array.isArray(parsed.services) ? parsed.services : defaults.services,
