@@ -136,18 +136,18 @@ export default function App() {
     !bannerDismissed && (salonState.holidayTheme.enabled || Boolean(bannerOffer))
 
   return (
-    <main className="min-h-screen bg-white text-[#1d1d1f]">
+    <main className="min-h-screen overflow-x-clip bg-white text-[#1d1d1f]">
       {showTopStrip && (
         <div
-          className={`px-4 py-2 text-center text-xs ${
+          className={`relative px-10 py-2.5 text-center text-xs sm:px-4 ${
             salonState.holidayTheme.enabled
               ? salonState.holidayTheme.bannerBg
               : 'bg-[#17120f] text-white'
           }`}
         >
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
             {salonState.holidayTheme.enabled && (
-              <span className="font-medium">
+              <span className="font-medium leading-relaxed">
                 <strong className="uppercase tracking-wider">{salonState.holidayTheme.badge}:</strong>{' '}
                 {salonState.holidayTheme.headline}
               </span>
@@ -156,7 +156,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openBooking({ promoCode: bannerOffer.code })}
-                className="rounded-full bg-white/15 px-3 py-0.5 font-semibold underline-offset-2 hover:bg-white/25"
+                className="rounded-full bg-white/15 px-3 py-1 font-semibold underline-offset-2 hover:bg-white/25"
               >
                 {bannerOffer.bannerText} →
               </button>
@@ -165,7 +165,7 @@ export default function App() {
               type="button"
               onClick={() => setBannerDismissed(true)}
               aria-label="Dismiss announcement"
-              className="opacity-70 hover:opacity-100"
+              className="absolute top-2 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full opacity-75 hover:opacity-100 sm:static sm:h-auto sm:w-auto"
             >
               ✕
             </button>
@@ -174,10 +174,10 @@ export default function App() {
       )}
 
       <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-5">
           <a
             href="#"
-            className="font-serif text-xl font-semibold tracking-[-0.04em] sm:text-2xl"
+            className="whitespace-nowrap font-serif text-lg font-semibold tracking-[-0.04em] sm:text-2xl"
           >
             {salonState.studioInfo.salonName}
           </a>
@@ -236,28 +236,48 @@ export default function App() {
         {mobileMenuOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="border-t border-black/[0.06] bg-white/95 px-5 py-4 md:hidden"
+            className="border-t border-black/[0.06] bg-white/95 px-5 py-3 md:hidden"
           >
-            <div className="flex flex-col gap-3 text-sm text-black/75">
-              <a href="#experience" onClick={() => setMobileMenuOpen(false)} className="py-1">
+            <div className="flex flex-col text-sm text-black/80">
+              <a
+                href="#experience"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-[44px] items-center border-b border-black/[0.04]"
+              >
                 Experience
               </a>
-              <a href="#services" onClick={() => setMobileMenuOpen(false)} className="py-1">
+              <a
+                href="#services"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-[44px] items-center border-b border-black/[0.04]"
+              >
                 Services
               </a>
-              <a href="#braiders" onClick={() => setMobileMenuOpen(false)} className="py-1">
+              <a
+                href="#braiders"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-[44px] items-center border-b border-black/[0.04]"
+              >
                 Braiders
               </a>
-              <a href="#calendar" onClick={() => setMobileMenuOpen(false)} className="py-1">
+              <a
+                href="#calendar"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-[44px] items-center border-b border-black/[0.04]"
+              >
                 Calendar
               </a>
-              <a href="#updates" onClick={() => setMobileMenuOpen(false)} className="py-1">
+              <a
+                href="#updates"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-[44px] items-center border-b border-black/[0.04]"
+              >
                 Updates & Offers
               </a>
               <button
                 type="button"
                 onClick={() => navigateTo('/admin')}
-                className="py-1 text-left font-medium text-[#9a533e]"
+                className="flex min-h-[44px] items-center text-left font-medium text-[#9a533e]"
               >
                 Studio Admin
               </button>
@@ -266,18 +286,18 @@ export default function App() {
         )}
       </header>
 
-      <section className="overflow-hidden px-5 pt-20 text-center md:pt-28">
-        <p className="text-sm font-semibold tracking-wide text-[#9a533e]">
+      <section className="overflow-hidden px-5 pt-12 text-center sm:pt-20 md:pt-28">
+        <p className="text-xs font-semibold tracking-wide text-[#9a533e] sm:text-sm">
           {salonState.studioInfo.heroEyebrow}
         </p>
-        <h1 className="mx-auto mt-5 max-w-5xl text-[clamp(3.6rem,9vw,7.8rem)] font-semibold leading-[0.94] tracking-[-0.05em]">
+        <h1 className="mx-auto mt-4 max-w-5xl text-[clamp(2.65rem,9vw,7.8rem)] font-semibold leading-[0.95] tracking-[-0.045em] sm:mt-5">
           Beautiful hair.
           <span className="block text-black/35">Completely you.</span>
         </h1>
-        <p className="mx-auto mt-7 max-w-xl text-lg leading-7 text-black/55 md:text-xl">
+        <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-black/55 sm:mt-7 sm:text-lg md:text-xl">
           Personal care, expert technique, and styling that celebrates your natural beauty.
         </p>
-        <div className="mt-9 flex flex-wrap items-center justify-center gap-5">
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-4 sm:mt-9 sm:gap-5">
           <button
             type="button"
             onClick={() => openBooking()}
@@ -285,45 +305,47 @@ export default function App() {
           >
             Reserve your chair
           </button>
-          <a href="#services" className="text-sm font-medium text-[#8b4b38] hover:underline">
+          <a href="#services" className="py-2 text-sm font-medium text-[#8b4b38] hover:underline">
             Explore services <span aria-hidden="true">›</span>
           </a>
         </div>
 
-        <div className="relative mx-auto mt-16 flex min-h-[520px] max-w-6xl items-center justify-center overflow-hidden rounded-[2.5rem] bg-[radial-gradient(circle_at_50%_40%,#fffaf2_0%,#ead9c4_48%,#c88d72_100%)] px-6 md:min-h-[650px]">
-          <div className="absolute top-[-22%] left-1/2 h-[540px] w-[540px] -translate-x-1/2 rounded-full bg-white/40 blur-3xl" />
-          <div className="relative flex min-h-[430px] w-full max-w-[390px] flex-col items-center justify-center rounded-[2.75rem] border border-white/60 bg-white/55 px-8 shadow-[0_30px_90px_rgba(57,35,25,0.18)] backdrop-blur-xl">
+        <div className="relative mx-auto mt-10 flex min-h-[370px] max-w-6xl items-center justify-center overflow-hidden rounded-[1.75rem] bg-[radial-gradient(circle_at_50%_40%,#fffaf2_0%,#ead9c4_48%,#c88d72_100%)] px-5 sm:mt-16 sm:min-h-[520px] sm:rounded-[2.5rem] sm:px-6 md:min-h-[650px]">
+          <div className="absolute top-[-22%] left-1/2 h-[420px] w-[420px] -translate-x-1/2 rounded-full bg-white/40 blur-3xl sm:h-[540px] sm:w-[540px]" />
+          <div className="relative flex min-h-[295px] w-full max-w-[320px] flex-col items-center justify-center rounded-[2rem] border border-white/60 bg-white/55 px-6 py-6 shadow-[0_30px_90px_rgba(57,35,25,0.18)] backdrop-blur-xl sm:min-h-[430px] sm:max-w-[390px] sm:rounded-[2.75rem] sm:px-8">
             <img
               src="/nk-mark.png"
               alt="NK HAIR SALON illustrated profile"
-              className="h-56 w-auto object-contain md:h-64"
+              className="h-40 w-auto object-contain sm:h-56 md:h-64"
             />
-            <p className="mt-7 font-serif text-7xl font-medium tracking-[-0.07em]">NK</p>
-            <p className="mt-2 text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-black/55">
+            <p className="mt-5 font-serif text-5xl font-medium tracking-[-0.07em] sm:mt-7 sm:text-7xl">
+              NK
+            </p>
+            <p className="mt-1.5 text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-black/55 sm:mt-2 sm:text-[0.65rem]">
               hair salon
             </p>
           </div>
         </div>
       </section>
 
-      <section id="experience" className="px-5 py-28 text-center md:py-36">
+      <section id="experience" className="px-5 py-16 text-center sm:py-24 md:py-36">
         <p className="text-sm font-semibold text-[#9a533e]">Designed around you</p>
-        <h2 className="mx-auto mt-4 max-w-4xl text-5xl font-semibold leading-[0.98] tracking-[-0.045em] md:text-7xl">
+        <h2 className="mx-auto mt-3 max-w-4xl text-4xl font-semibold leading-[0.98] tracking-[-0.04em] sm:mt-4 sm:text-5xl md:text-7xl">
           Less rush. More care.
           <span className="block text-black/35">Better hair.</span>
         </h2>
-        <p className="mx-auto mt-7 max-w-2xl text-lg leading-7 text-black/55">
+        <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-black/55 sm:mt-7 sm:text-lg">
           Every visit starts with listening. We tailor the service, products, and finish to
           your texture, routine, and goals.
         </p>
       </section>
 
-      <section id="services" className="bg-[#f5f5f7] px-5 py-24 md:py-28">
+      <section id="services" className="bg-[#f5f5f7] px-5 py-16 sm:py-24 md:py-28">
         <div className="mx-auto max-w-6xl">
-          <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div className="mb-8 flex flex-col justify-between gap-4 sm:mb-12 md:flex-row md:items-end">
             <div>
               <p className="text-sm font-semibold text-[#9a533e]">Our services</p>
-              <h2 className="mt-3 text-4xl font-semibold tracking-[-0.04em] md:text-6xl">
+              <h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:mt-3 sm:text-4xl md:text-6xl">
                 Care, considered.
               </h2>
             </div>
@@ -357,7 +379,7 @@ export default function App() {
                 <article
                   key={service.id}
                   onClick={() => handleSelectServiceCard(service.id)}
-                  className={`group flex min-h-[275px] cursor-pointer flex-col justify-between rounded-[2rem] p-8 transition-transform hover:-translate-y-0.5 md:p-9 ${getServiceCardStyle(service.tone, isSelected)}`}
+                  className={`group flex min-h-[220px] cursor-pointer flex-col justify-between rounded-[1.75rem] p-6 transition-transform hover:-translate-y-0.5 sm:min-h-[275px] sm:rounded-[2rem] sm:p-8 md:p-9 ${getServiceCardStyle(service.tone, isSelected)}`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -378,7 +400,7 @@ export default function App() {
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-8 text-3xl font-semibold tracking-[-0.03em]">
+                    <h3 className="mt-5 text-2xl font-semibold tracking-[-0.03em] sm:mt-8 sm:text-3xl">
                       {service.name}
                     </h3>
                     <p
@@ -428,12 +450,12 @@ export default function App() {
         </div>
       </section>
 
-      <section id="braiders" className="px-5 py-24 md:py-32">
+      <section id="braiders" className="px-5 py-16 sm:py-24 md:py-32">
         <div className="mx-auto max-w-6xl">
-          <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div className="mb-8 flex flex-col justify-between gap-4 sm:mb-12 md:flex-row md:items-end">
             <div>
               <p className="text-sm font-semibold text-[#9a533e]">Meet the artists</p>
-              <h2 className="mt-3 text-4xl font-semibold tracking-[-0.04em] md:text-6xl">
+              <h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:mt-3 sm:text-4xl md:text-6xl">
                 Crafted by specialists.
               </h2>
             </div>
@@ -443,13 +465,13 @@ export default function App() {
             </p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:pb-0">
             {activeBraiders.map((braider) => {
               const isSelected = braider.id === activeBraider?.id
               return (
                 <article
                   key={braider.id}
-                  className={`overflow-hidden rounded-[2rem] border bg-white transition-all ${
+                  className={`min-w-[78%] snap-center overflow-hidden rounded-[1.75rem] border bg-white transition-all sm:min-w-[56%] sm:rounded-[2rem] md:min-w-0 ${
                     isSelected
                       ? 'border-black shadow-[0_20px_50px_rgba(29,29,31,0.08)]'
                       : 'border-black/[0.08] hover:border-black/25'
@@ -461,23 +483,23 @@ export default function App() {
                     className="block w-full text-left"
                   >
                     <div
-                      className={`flex h-72 items-end justify-center overflow-hidden px-6 pt-8 ${braider.backdropClass}`}
+                      className={`flex h-56 items-end justify-center overflow-hidden px-6 pt-6 sm:h-72 sm:pt-8 ${braider.backdropClass}`}
                     >
                       <img
                         src={braider.photoUrl || '/nk-mark.png'}
                         alt={`${braider.name} — ${braider.role}`}
-                        className="h-56 w-auto object-contain transition-transform duration-300 hover:scale-[1.03]"
+                        className="h-44 w-auto object-contain transition-transform duration-300 hover:scale-[1.03] sm:h-56"
                       />
                     </div>
-                    <div className="p-7">
+                    <div className="p-5 sm:p-7">
                       <p className="text-xs font-semibold text-[#9a533e]">{braider.role}</p>
-                      <h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">
+                      <h3 className="mt-1.5 text-xl font-semibold tracking-[-0.03em] sm:mt-2 sm:text-2xl">
                         {braider.name}
                       </h3>
-                      <p className="mt-3 line-clamp-2 text-sm leading-6 text-black/55">
+                      <p className="mt-2 line-clamp-2 text-sm leading-6 text-black/55 sm:mt-3">
                         {braider.shortBio}
                       </p>
-                      <p className="mt-5 inline-flex items-center gap-1 text-xs font-semibold text-[#8b4b38]">
+                      <p className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#8b4b38] sm:mt-5">
                         {isSelected ? 'Viewing profile & availability' : 'Profile & availability'}{' '}
                         <span aria-hidden="true">›</span>
                       </p>
@@ -489,28 +511,28 @@ export default function App() {
           </div>
 
           {activeBraider && (
-            <article className="mt-10 grid overflow-hidden rounded-[2.25rem] border border-black/[0.08] bg-white shadow-[0_24px_70px_rgba(29,29,31,0.06)] md:grid-cols-12">
+            <article className="mt-8 grid overflow-hidden rounded-[1.75rem] border border-black/[0.08] bg-white shadow-[0_24px_70px_rgba(29,29,31,0.06)] sm:mt-10 sm:rounded-[2.25rem] md:grid-cols-12">
               <div
-                className={`flex min-h-[320px] items-end justify-center px-8 pt-10 md:col-span-5 ${activeBraider.backdropClass}`}
+                className={`flex min-h-[240px] items-end justify-center px-6 pt-8 sm:min-h-[320px] sm:px-8 sm:pt-10 md:col-span-5 ${activeBraider.backdropClass}`}
               >
                 <img
                   src={activeBraider.photoUrl || '/nk-mark.png'}
                   alt={activeBraider.name}
-                  className="h-72 w-auto object-contain"
+                  className="h-52 w-auto object-contain sm:h-72"
                 />
               </div>
 
-              <div className="flex flex-col justify-between p-8 md:col-span-7 md:p-12">
+              <div className="flex flex-col justify-between p-6 sm:p-8 md:col-span-7 md:p-12">
                 <div>
                   <p className="text-sm font-semibold text-[#9a533e]">{activeBraider.role}</p>
-                  <h3 className="mt-2 text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
+                  <h3 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl md:text-5xl">
                     {activeBraider.name}
                   </h3>
-                  <p className="mt-4 max-w-xl text-base leading-7 text-black/60">
+                  <p className="mt-3 max-w-xl text-sm leading-6 text-black/60 sm:mt-4 sm:text-base sm:leading-7">
                     {activeBraider.fullBio}
                   </p>
 
-                  <div className="mt-6 flex flex-wrap gap-2">
+                  <div className="mt-5 flex flex-wrap gap-2 sm:mt-6">
                     {activeBraider.specialties.map((specialty) => (
                       <span
                         key={specialty}
@@ -522,8 +544,8 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="mt-8 border-t border-black/[0.08] pt-6">
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-xs">
+                <div className="mt-7 border-t border-black/[0.08] pt-5 sm:mt-8 sm:pt-6">
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-4 text-xs sm:grid-cols-2">
                     <div>
                       <dt className="text-black/45">Phone</dt>
                       <dd className="mt-1 font-medium text-black">{activeBraider.phone}</dd>
@@ -568,12 +590,12 @@ export default function App() {
         </div>
       </section>
 
-      <section id="calendar" className="border-t border-black/[0.06] bg-white px-5 py-24 md:py-28">
+      <section id="calendar" className="border-t border-black/[0.06] bg-white px-5 py-16 sm:py-24 md:py-28">
         <div className="mx-auto max-w-6xl">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end md:gap-6">
             <div>
               <p className="text-sm font-semibold text-[#9a533e]">Live calendar</p>
-              <h2 className="mt-2 text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
+              <h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl md:text-5xl">
                 Choose an available time.
               </h2>
               {activeService && (
@@ -608,7 +630,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mt-10 grid gap-4 md:grid-cols-2">
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4">
             {(activeBraider?.slots ?? []).map((slot) => {
               const isBookedNow = salonState.bookedSlotIds.includes(slot.id)
               const isAvailable = slot.available && !isBookedNow
@@ -619,11 +641,11 @@ export default function App() {
                   <div
                     key={slot.id}
                     aria-disabled="true"
-                    className="rounded-2xl border border-black/[0.06] bg-[#f5f5f7] px-6 py-5 text-black/40"
+                    className="rounded-2xl border border-black/[0.06] bg-[#f5f5f7] px-4 py-4 text-black/40 sm:px-6 sm:py-5"
                   >
                     <p className="text-xs font-medium">{slot.dateLabel}</p>
-                    <p className="mt-1 text-lg font-semibold">{slot.timeLabel}</p>
-                    <p className="mt-3 inline-flex items-center gap-2 text-xs font-medium">
+                    <p className="mt-1 text-base font-semibold sm:text-lg">{slot.timeLabel}</p>
+                    <p className="mt-2.5 inline-flex items-center gap-2 text-xs font-medium sm:mt-3">
                       <span className="h-2 w-2 rounded-full bg-black/25" aria-hidden="true" />
                       {isBookedNow ? 'Reserved' : 'Busy'}
                     </p>
@@ -642,17 +664,17 @@ export default function App() {
                       slotId: slot.id,
                     })
                   }
-                  className={`rounded-2xl border px-6 py-5 text-left transition-all ${
+                  className={`rounded-2xl border px-4 py-4 text-left transition-all sm:px-6 sm:py-5 ${
                     isSelected
                       ? 'border-black bg-[#e7f7ec] shadow-sm'
                       : 'border-[#bfe8cb] bg-[#f2faf4] hover:-translate-y-0.5 hover:border-[#6cc088]'
                   }`}
                 >
                   <p className="text-xs font-medium text-black/75">{slot.dateLabel}</p>
-                  <p className="mt-1 text-lg font-semibold text-black">{slot.timeLabel}</p>
-                  <p className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-[#1b6f3d]">
-                    <span className="h-2 w-2 rounded-full bg-[#22a055]" aria-hidden="true" />
-                    Free · Tap to book
+                  <p className="mt-1 text-base font-semibold text-black sm:text-lg">{slot.timeLabel}</p>
+                  <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1b6f3d] sm:mt-3 sm:gap-2 sm:text-xs">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#22a055]" aria-hidden="true" />
+                    <span>Free · Tap to book</span>
                   </p>
                 </button>
               )
@@ -662,12 +684,12 @@ export default function App() {
       </section>
 
       {(salonState.holidayTheme.enabled || activeDiscounts.length > 0 || activeUpdates.length > 0) && (
-        <section id="updates" className="bg-[#f5f5f7] px-5 py-24 md:py-28">
-          <div className="mx-auto max-w-6xl space-y-10">
+        <section id="updates" className="bg-[#f5f5f7] px-5 py-16 sm:py-24 md:py-28">
+          <div className="mx-auto max-w-6xl space-y-8 sm:space-y-10">
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
               <div>
                 <p className="text-sm font-semibold text-[#9a533e]">Studio updates & offers</p>
-                <h2 className="mt-3 text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
+                <h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:mt-3 sm:text-4xl md:text-5xl">
                   Fresh from the salon.
                 </h2>
               </div>
@@ -735,37 +757,37 @@ export default function App() {
         </section>
       )}
 
-      <section id="studio" className="bg-black px-5 py-28 text-center text-white md:py-36">
+      <section id="studio" className="bg-black px-5 py-16 text-center text-white sm:py-28 md:py-36">
         <div className="mx-auto max-w-5xl">
           <p className="text-sm font-semibold text-[#d39b7d]">
             The {salonState.studioInfo.salonName} standard
           </p>
-          <h2 className="mt-5 text-[clamp(3.2rem,8vw,6.5rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
+          <h2 className="mt-4 text-[clamp(2.4rem,8vw,6.5rem)] font-semibold leading-[0.96] tracking-[-0.045em] sm:mt-5">
             Expertise you can feel.
           </h2>
-          <p className="mx-auto mt-7 max-w-2xl text-lg leading-7 text-white/55">
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-white/55 sm:mt-7 sm:text-lg">
             Calm appointments. Clear guidance. Exceptional technique. A salon experience
             created to make care feel effortless.
           </p>
-          <div className="mt-16 grid gap-px overflow-hidden rounded-[2rem] bg-white/15 text-left md:grid-cols-3">
+          <div className="mt-10 grid gap-px overflow-hidden rounded-[1.75rem] bg-white/15 text-left sm:mt-16 sm:rounded-[2rem] md:grid-cols-3">
             {STUDIO_PILLARS.map(([number, title, text]) => (
-              <article key={number} className="bg-[#111] p-8 md:p-10">
+              <article key={number} className="bg-[#111] p-6 sm:p-8 md:p-10">
                 <p className="text-xs font-semibold text-white/35">{number}</p>
-                <h3 className="mt-10 text-2xl font-semibold">{title}</h3>
-                <p className="mt-3 text-sm leading-6 text-white/50">{text}</p>
+                <h3 className="mt-6 text-xl font-semibold sm:mt-10 sm:text-2xl">{title}</h3>
+                <p className="mt-2.5 text-sm leading-6 text-white/50 sm:mt-3">{text}</p>
               </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="contact" className="px-5 py-28 text-center md:py-36">
+      <section id="contact" className="px-5 py-16 text-center sm:py-28 md:py-36">
         <div className="mx-auto max-w-4xl">
           <p className="text-sm font-semibold text-[#9a533e]">Your next look starts here</p>
-          <h2 className="mt-5 text-5xl font-semibold leading-[0.98] tracking-[-0.045em] md:text-7xl">
+          <h2 className="mt-4 text-4xl font-semibold leading-[0.98] tracking-[-0.04em] sm:mt-5 sm:text-5xl md:text-7xl">
             Ready when you are.
           </h2>
-          <p className="mx-auto mt-6 max-w-xl text-lg leading-7 text-black/50">
+          <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-black/50 sm:mt-6 sm:text-lg">
             {salonState.studioInfo.hours} · {salonState.studioInfo.address}
           </p>
 

@@ -354,7 +354,7 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
                 value={passcode}
                 onChange={(event) => setPasscode(event.target.value)}
                 placeholder="Enter studio passcode"
-                className="mt-1.5 w-full rounded-xl border border-black/15 px-4 py-3 text-sm outline-none focus:border-black"
+                className="mt-1.5 w-full rounded-xl border border-black/15 px-4 py-3 text-base outline-none focus:border-black sm:text-sm"
               />
               <p className="mt-2 text-[11px] text-black/45">
                 Default initial passcode: <code className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-black">NKSalon2026!</code> (you can change it inside Settings).
@@ -404,19 +404,19 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
   ]
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
+    <div className="min-h-screen overflow-x-clip bg-[#f5f5f7] text-[#1d1d1f]">
       <header className="sticky top-0 z-40 border-b border-black/[0.08] bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
-          <div className="flex items-center gap-3">
-            <span className="font-serif text-xl font-semibold tracking-[-0.04em]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <span className="whitespace-nowrap font-serif text-lg font-semibold tracking-[-0.04em] sm:text-xl">
               {state.studioInfo.salonName}
             </span>
-            <span className="rounded-full bg-[#ead9c4] px-3 py-0.5 text-[11px] font-semibold text-[#7f4434]">
+            <span className="rounded-full bg-[#ead9c4] px-2.5 py-0.5 text-[11px] font-semibold text-[#7f4434] sm:px-3">
               Studio Admin
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {toast && (
               <span className="rounded-full bg-[#e7f7ec] px-3 py-1 text-xs font-medium text-[#1b6f3d]">
                 {toast}
@@ -425,27 +425,27 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
             <button
               type="button"
               onClick={onExitAdmin}
-              className="rounded-full border border-black/15 bg-white px-4 py-2 text-xs font-medium text-black hover:border-black"
+              className="rounded-full border border-black/15 bg-white px-3.5 py-2 text-xs font-medium text-black hover:border-black sm:px-4"
             >
               View Live Site ↗
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="rounded-full bg-black px-4 py-2 text-xs font-medium text-white"
+              className="rounded-full bg-black px-3.5 py-2 text-xs font-medium text-white sm:px-4"
             >
               Sign out
             </button>
           </div>
         </div>
 
-        <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-5 pb-3">
+        <div className="no-scrollbar mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-3 sm:px-5">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-[36px] whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
                 activeTab === tab.id
                   ? 'bg-black text-white'
                   : 'bg-[#f5f5f7] text-black/70 hover:text-black'
@@ -457,10 +457,10 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-5 py-8">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-8">
         {activeTab === 'bookings' && (
           <section className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {[
                 ['Total Bookings', String(bookings.length)],
                 ['Pending Review', String(pendingCount)],

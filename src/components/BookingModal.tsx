@@ -196,14 +196,14 @@ export function BookingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-modal-title"
-        className="my-8 w-full max-w-xl rounded-[2rem] bg-white p-7 shadow-2xl md:p-9"
+        className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[2rem] bg-white p-6 shadow-2xl sm:my-8 sm:rounded-[2rem] md:p-9"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -313,7 +313,7 @@ export function BookingModal({
                   id="modal-service"
                   value={activeService.id}
                   onChange={(event) => onSelectService(event.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-black"
+                  className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-base outline-none focus:border-black sm:text-sm"
                 >
                   {activeServices.map((service) => (
                     <option key={service.id} value={service.id}>
@@ -331,7 +331,7 @@ export function BookingModal({
                   id="modal-braider"
                   value={activeBraider.id}
                   onChange={(event) => onSelectBraider(event.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-black"
+                  className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-base outline-none focus:border-black sm:text-sm"
                 >
                   {activeBraiders.map((braider) => (
                     <option key={braider.id} value={braider.id}>
@@ -389,7 +389,7 @@ export function BookingModal({
                   value={guestName}
                   onChange={(event) => setGuestName(event.target.value)}
                   placeholder="Jordan Taylor"
-                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-sm outline-none focus:border-black"
+                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-base outline-none focus:border-black sm:text-sm"
                 />
               </div>
               <div>
@@ -403,7 +403,7 @@ export function BookingModal({
                   value={guestEmail}
                   onChange={(event) => setGuestEmail(event.target.value)}
                   placeholder="you@example.com"
-                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-sm outline-none focus:border-black"
+                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-base outline-none focus:border-black sm:text-sm"
                 />
               </div>
               <div>
@@ -416,7 +416,7 @@ export function BookingModal({
                   value={guestPhone}
                   onChange={(event) => setGuestPhone(event.target.value)}
                   placeholder="(404) 555-0199"
-                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-sm outline-none focus:border-black"
+                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-base outline-none focus:border-black sm:text-sm"
                 />
               </div>
             </div>
@@ -432,7 +432,7 @@ export function BookingModal({
                   value={promoCodeInput}
                   onChange={(event) => setPromoCodeInput(event.target.value)}
                   placeholder="e.g. NKOPEN20"
-                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-sm uppercase outline-none focus:border-black"
+                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-base uppercase outline-none focus:border-black sm:text-sm"
                 />
                 {matchedOffer && (
                   <p className="mt-1 text-[11px] font-medium text-[#1b6f3d]">
@@ -455,7 +455,7 @@ export function BookingModal({
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Mid-back length, natural 1B..."
-                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-sm outline-none focus:border-black"
+                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-base outline-none focus:border-black sm:text-sm"
                 />
               </div>
             </div>
