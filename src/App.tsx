@@ -354,23 +354,7 @@ export default function App() {
                 {videoPaused ? 'Play reel' : 'Pause reel'}
               </button>
 
-              {salonState.heroVideo.overlayStyle === 'minimal' ? (
-                <div className="relative z-10 mt-auto mb-6 mr-auto flex items-center gap-3 rounded-2xl border border-white/25 bg-black/40 px-4 py-3 text-left text-white backdrop-blur-md sm:mb-8 sm:ml-4">
-                  <img
-                    src="/nk-mark.png"
-                    alt="NK HAIR SALON"
-                    className="h-10 w-auto object-contain"
-                  />
-                  <div>
-                    <p className="font-serif text-2xl font-medium tracking-[-0.04em]">
-                      {salonState.studioInfo.salonName}
-                    </p>
-                    <p className="text-[11px] text-white/75">
-                      {salonState.heroVideo.headline || 'Our craft in motion.'}
-                    </p>
-                  </div>
-                </div>
-              ) : (
+              {salonState.heroVideo.overlayStyle === 'none' ? null : salonState.heroVideo.overlayStyle === 'card' ? (
                 <div className="relative z-10 flex min-h-[295px] w-full max-w-[320px] flex-col items-center justify-center rounded-[2rem] border border-white/50 bg-white/65 px-6 py-6 shadow-[0_30px_90px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:min-h-[430px] sm:max-w-[390px] sm:rounded-[2.75rem] sm:px-8">
                   <img
                     src="/nk-mark.png"
@@ -383,6 +367,17 @@ export default function App() {
                   <p className="mt-1.5 text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-black/65 sm:mt-2 sm:text-[0.65rem]">
                     hair salon
                   </p>
+                </div>
+              ) : (
+                <div className="relative z-10 mt-auto mb-5 mr-auto flex items-center gap-3 rounded-2xl border border-white/25 bg-black/45 px-4 py-2.5 text-left text-white backdrop-blur-md sm:mb-7 sm:ml-2">
+                  <div>
+                    <p className="font-serif text-xl font-medium tracking-[-0.04em] sm:text-2xl">
+                      {salonState.studioInfo.salonName}
+                    </p>
+                    <p className="text-[11px] text-white/75">
+                      {salonState.heroVideo.headline || 'Crafted in our chairs.'}
+                    </p>
+                  </div>
                 </div>
               )}
             </>

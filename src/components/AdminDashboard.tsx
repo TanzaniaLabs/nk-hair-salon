@@ -274,6 +274,7 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
           url: uploaded.url,
           mediaId: uploaded.id,
           durationSec: duration || undefined,
+          overlayStyle: state.heroVideo.overlayStyle === 'card' ? 'minimal' : state.heroVideo.overlayStyle,
         },
       }
       await persistState(nextState, 'Homepage background video uploaded!')
@@ -882,7 +883,7 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
                               ...state,
                               heroVideo: {
                                 ...state.heroVideo,
-                                overlayStyle: e.target.value as 'card' | 'minimal',
+                                overlayStyle: e.target.value as 'none' | 'minimal' | 'card',
                               },
                             },
                             'Video overlay updated',
@@ -890,7 +891,8 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
                         }
                         className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-base sm:text-sm"
                       >
-                        <option value="minimal">Minimal Corner Badge (Full Video)</option>
+                        <option value="minimal">Small Corner Label (Recommended)</option>
+                        <option value="none">Clean Video Only (No Logo Overlay)</option>
                         <option value="card">Centered Frosted Brand Card</option>
                       </select>
                     </div>

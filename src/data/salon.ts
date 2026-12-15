@@ -43,7 +43,7 @@ export type HeroVideoConfig = {
   posterUrl?: string
   posterMediaId?: string
   durationSec?: number
-  overlayStyle: 'card' | 'minimal'
+  overlayStyle: 'none' | 'minimal' | 'card'
   headline?: string
 }
 
@@ -295,7 +295,7 @@ export const DEFAULT_SALON_STATE: SalonState = {
   heroVideo: {
     enabled: false,
     url: '',
-    overlayStyle: 'card',
+    overlayStyle: 'minimal',
     headline: 'Crafted in our chairs.',
   },
   gallery: [],
