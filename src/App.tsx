@@ -132,69 +132,6 @@ export default function App() {
     ] as const
   ).filter((item) => item.handle.trim().length > 0)
 
-  const downloadLogo = async () => {
-    await document.fonts.ready
-
-    const canvas = document.createElement('canvas')
-    canvas.width = 1200
-    canvas.height = 1200
-
-    const context = canvas.getContext('2d')
-    if (!context) return
-
-    context.fillStyle = '#f3eadf'
-    context.fillRect(0, 0, canvas.width, canvas.height)
-
-    const mark = new Image()
-    mark.src = '/nk-mark.png'
-    await mark.decode()
-
-    const markWidth = 260
-    const markHeight = markWidth * (mark.height / mark.width)
-    context.drawImage(mark, (canvas.width - markWidth) / 2, 145, markWidth, markHeight)
-
-    context.fillStyle = '#000000'
-    context.textAlign = 'center'
-    context.textBaseline = 'middle'
-    context.font = '500 176px "Cormorant Garamond", serif'
-    context.fillText('NK', canvas.width / 2, 660)
-
-    const drawTrackedText = (
-      text: string,
-      centerX: number,
-      y: number,
-      tracking: number,
-    ) => {
-      const widths = [...text].map((character) => context.measureText(character).width)
-      const totalWidth =
-        widths.reduce((total, width) => total + width, 0) + tracking * (text.length - 1)
-      let x = centerX - totalWidth / 2
-
-      context.textAlign = 'left'
-      for (const [index, character] of [...text].entries()) {
-        context.fillText(character, x, y)
-        x += widths[index] + tracking
-      }
-    }
-
-    context.font = '500 34px "Montserrat", sans-serif'
-    drawTrackedText('hair salon', canvas.width / 2, 790, 18)
-
-    context.font = '600 22px "Montserrat", sans-serif'
-    drawTrackedText('BEAUTY BEGINS WITH YOU.', canvas.width / 2, 875, 8)
-
-    canvas.toBlob((blob) => {
-      if (!blob) return
-
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'nk-hair-salon.png'
-      link.click()
-      URL.revokeObjectURL(url)
-    }, 'image/png')
-  }
-
   const showTopStrip =
     !bannerDismissed && (salonState.holidayTheme.enabled || Boolean(bannerOffer))
 
@@ -896,9 +833,6 @@ export default function App() {
             <a href="#updates" className="hover:text-black">
               Updates
             </a>
-            <button type="button" onClick={downloadLogo} className="hover:text-black">
-              Download logo
-            </button>
             <button
               type="button"
               onClick={() => navigateTo('/admin')}
