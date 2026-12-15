@@ -194,6 +194,11 @@ export default function App() {
           </a>
 
           <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
+            {(salonState.gallery?.length ?? 0) > 0 && (
+              <a href="#gallery" className="text-xs font-medium text-black/80 transition-colors hover:text-black">
+                Our work
+              </a>
+            )}
             <a href="#experience" className="text-xs text-black/70 transition-colors hover:text-black">
               Experience
             </a>
@@ -250,6 +255,15 @@ export default function App() {
             className="border-t border-black/[0.06] bg-white/95 px-5 py-3 md:hidden"
           >
             <div className="flex flex-col text-sm text-black/80">
+              {(salonState.gallery?.length ?? 0) > 0 && (
+                <a
+                  href="#gallery"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[44px] items-center border-b border-black/[0.04] font-medium text-black"
+                >
+                  Our work
+                </a>
+              )}
               <a
                 href="#experience"
                 onClick={() => setMobileMenuOpen(false)}
@@ -401,6 +415,150 @@ export default function App() {
           )}
         </div>
       </section>
+
+      {(salonState.gallery?.length ?? 0) > 0 && (() => {
+        const filteredGallery = salonState.gallery.filter(
+          (g) => galleryFilter === 'All' || g.category === galleryFilter,
+        )
+        return (
+          <section id="gallery" className="bg-white px-5 pt-16 pb-8 sm:pt-24 sm:pb-12">
+            <div className="mx-auto max-w-6xl">
+              <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+                <div>
+                  <p className="text-sm font-semibold text-[#9a533e]">Our work</p>
+                  <h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:mt-3 sm:text-4xl md:text-5xl">
+                    Crafted in the chair.
+                  </h2>
+                </div>
+                <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                  {['All', ...new Set(salonState.gallery.map((g) => g.category))].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setGalleryFilter(cat)}
+                      className={`whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+                        galleryFilter === cat
+                          ? 'bg-black text-white'
+                          : 'bg-[#f5f5f7] text-black/70 hover:text-black'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredGallery.length === 1 ? (
+                <article className="mt-8 grid overflow-hidden rounded-[1.75rem] border border-black/[0.08] bg-[#f5f5f7] shadow-sm sm:rounded-[2.25rem] md:grid-cols-12">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxPhoto({
+                        url: filteredGallery[0].url,
+                        title: filteredGallery[0].title,
+                        caption: filteredGallery[0].caption,
+                      })
+                    }
+                    className="overflow-hidden bg-black/5 md:col-span-7"
+                  >
+                    <img
+                      src={filteredGallery[0].url}
+                      alt={filteredGallery[0].title}
+                      className="h-72 w-full object-cover transition-transform duration-300 hover:scale-[1.02] sm:h-96"
+                    />
+                  </button>
+                  <div className="flex flex-col justify-between p-6 sm:p-10 md:col-span-5">
+                    <div>
+                      <p className="text-xs font-semibold text-[#9a533e]">
+                        {filteredGallery[0].category}
+                      </p>
+                      <h3 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+                        {filteredGallery[0].title}
+                      </h3>
+                      <p className="mt-3 text-sm leading-6 text-black/60">
+                        {filteredGallery[0].caption}
+                      </p>
+                    </div>
+                    <div className="mt-7 flex flex-wrap items-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => openBooking()}
+                        className="rounded-full bg-black px-6 py-2.5 text-xs font-medium text-white transition-transform hover:scale-[1.03]"
+                      >
+                        Book this look
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxPhoto({
+                            url: filteredGallery[0].url,
+                            title: filteredGallery[0].title,
+                            caption: filteredGallery[0].caption,
+                          })
+                        }
+                        className="text-xs font-medium text-[#8b4b38] hover:underline"
+                      >
+                        View full photo ›
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ) : (
+                <div
+                  className={`mt-8 grid gap-4 ${
+                    filteredGallery.length === 2
+                      ? 'sm:grid-cols-2'
+                      : 'sm:grid-cols-2 lg:grid-cols-3'
+                  }`}
+                >
+                  {filteredGallery.map((photo) => (
+                    <article
+                      key={photo.id}
+                      className="group flex flex-col justify-between overflow-hidden rounded-[1.75rem] border border-black/[0.08] bg-white transition-all hover:shadow-lg"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxPhoto({
+                            url: photo.url,
+                            title: photo.title,
+                            caption: photo.caption,
+                          })
+                        }
+                        className="block w-full text-left"
+                      >
+                        <div className="overflow-hidden bg-[#f5f5f7]">
+                          <img
+                            src={photo.url}
+                            alt={photo.title}
+                            className="h-64 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        </div>
+                        <div className="px-5 pt-5 pb-3">
+                          <p className="text-[11px] font-semibold text-[#9a533e]">
+                            {photo.category}
+                          </p>
+                          <h3 className="mt-1 text-lg font-semibold">{photo.title}</h3>
+                          <p className="mt-1 text-xs text-black/55">{photo.caption}</p>
+                        </div>
+                      </button>
+                      <div className="px-5 pb-5">
+                        <button
+                          type="button"
+                          onClick={() => openBooking()}
+                          className="text-xs font-semibold text-[#8b4b38] hover:underline"
+                        >
+                          Book this look <span aria-hidden="true">›</span>
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )
+      })()}
 
       <section id="experience" className="px-5 py-16 text-center sm:py-24 md:py-36">
         <p className="text-sm font-semibold text-[#9a533e]">Designed around you</p>
@@ -806,69 +964,6 @@ export default function App() {
           </div>
         </div>
       </section>
-
-      {(salonState.gallery?.length ?? 0) > 0 && (
-        <section id="gallery" className="border-t border-black/[0.06] bg-white px-5 py-16 sm:py-24 md:py-28">
-          <div className="mx-auto max-w-6xl">
-            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-              <div>
-                <p className="text-sm font-semibold text-[#9a533e]">Our work</p>
-                <h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:mt-3 sm:text-4xl md:text-5xl">
-                  Crafted in the chair.
-                </h2>
-              </div>
-              <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                {['All', ...new Set(salonState.gallery.map((g) => g.category))].map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setGalleryFilter(cat)}
-                    className={`whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-                      galleryFilter === cat
-                        ? 'bg-black text-white'
-                        : 'bg-[#f5f5f7] text-black/70 hover:text-black'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {salonState.gallery
-                .filter((g) => galleryFilter === 'All' || g.category === galleryFilter)
-                .map((photo) => (
-                  <button
-                    key={photo.id}
-                    type="button"
-                    onClick={() =>
-                      setLightboxPhoto({
-                        url: photo.url,
-                        title: photo.title,
-                        caption: photo.caption,
-                      })
-                    }
-                    className="group overflow-hidden rounded-[1.75rem] border border-black/[0.08] bg-white text-left transition-all hover:shadow-lg"
-                  >
-                    <div className="overflow-hidden bg-[#f5f5f7]">
-                      <img
-                        src={photo.url}
-                        alt={photo.title}
-                        className="h-64 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                    </div>
-                    <div className="p-5">
-                      <p className="text-[11px] font-semibold text-[#9a533e]">{photo.category}</p>
-                      <h3 className="mt-1 text-lg font-semibold">{photo.title}</h3>
-                      <p className="mt-1 text-xs text-black/55">{photo.caption}</p>
-                    </div>
-                  </button>
-                ))}
-            </div>
-          </div>
-        </section>
-      )}
 
       {(salonState.holidayTheme.enabled || activeDiscounts.length > 0 || activeUpdates.length > 0) && (
         <section id="updates" className="bg-[#f5f5f7] px-5 py-16 sm:py-24 md:py-28">
