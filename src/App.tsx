@@ -195,9 +195,14 @@ export default function App() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-5">
           <a
             href="#"
-            className="whitespace-nowrap font-serif text-lg font-semibold tracking-[-0.04em] sm:text-2xl"
+            className="inline-flex items-center gap-2 whitespace-nowrap font-serif text-base font-semibold tracking-[-0.04em] sm:gap-2.5 sm:text-2xl"
           >
-            {salonState.studioInfo.salonName}
+            <img
+              src="/nk-mark.png"
+              alt="NK HAIR SALON logo"
+              className="h-8 w-8 shrink-0 rounded-full bg-[#f5efe8] object-contain p-0.5 sm:h-9 sm:w-9"
+            />
+            <span>{salonState.studioInfo.salonName}</span>
           </a>
 
           <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
