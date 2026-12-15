@@ -151,12 +151,70 @@ export type BookingRecord = {
   status: BookingStatus
 }
 
+export type ShopCategory =
+  | 'Hair Extensions'
+  | 'Wigs'
+  | 'Handbags'
+  | 'Accessories'
+  | 'Hair Care'
+
+export type StockStatus = 'in-stock' | 'low-stock' | 'sold-out'
+
+export type ShopProduct = {
+  id: string
+  name: string
+  category: ShopCategory
+  price: number
+  description: string
+  tag?: string
+  imageUrl?: string
+  imageMediaId?: string
+  stockStatus: StockStatus
+  active: boolean
+}
+
+export type OrderStatus = 'pending' | 'confirmed' | 'ready' | 'completed' | 'cancelled'
+
+export type ShopOrderItem = {
+  productId: string
+  name: string
+  category: ShopCategory
+  unitPrice: number
+  quantity: number
+}
+
+export type ShopOrder = {
+  id: string
+  createdAt: string
+  items: ShopOrderItem[]
+  subtotal: number
+  discountAmount: number
+  total: number
+  promoCode?: string
+  fulfillment: 'pickup' | 'delivery'
+  clientName: string
+  clientEmail: string
+  clientPhone: string
+  deliveryAddress: string
+  notes: string
+  status: OrderStatus
+}
+
+export const SHOP_CATEGORIES: ShopCategory[] = [
+  'Hair Extensions',
+  'Wigs',
+  'Handbags',
+  'Accessories',
+  'Hair Care',
+]
+
 export type SalonState = {
   studioInfo: StudioInfo
   socials: SocialLinks
   holidayTheme: HolidayThemeConfig
   heroVideo: HeroVideoConfig
   gallery: GalleryPhoto[]
+  products: ShopProduct[]
   discounts: DiscountOffer[]
   updates: SalonUpdate[]
   services: ServiceItem[]
@@ -299,6 +357,85 @@ export const DEFAULT_SALON_STATE: SalonState = {
     headline: 'Crafted in our chairs.',
   },
   gallery: [],
+  products: [
+    {
+      id: 'prod-raw-bundles',
+      name: 'Raw Virgin Body Wave Extensions',
+      category: 'Hair Extensions',
+      price: 145,
+      description: '100% unprocessed human hair bundles (18"–26"). Double-drawn, tangle-free, silk-soft luster.',
+      tag: 'Best Seller',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+    {
+      id: 'prod-hd-lace-wig',
+      name: 'Pre-Plucked 13×4 HD Lace Wig',
+      category: 'Wigs',
+      price: 320,
+      description: 'Glueless-ready HD Swiss lace frontal unit with natural hairline and breathable cap.',
+      tag: 'Ready to Wear',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+    {
+      id: 'prod-braided-wig',
+      name: 'Hand-Braided Boho Knotless Wig',
+      category: 'Wigs',
+      price: 290,
+      description: 'Lightweight custom-braided unit with soft curly tendrils. Put on in under 5 minutes.',
+      tag: 'Salon Signature',
+      stockStatus: 'low-stock',
+      active: true,
+    },
+    {
+      id: 'prod-sculpted-tote',
+      name: 'NK Signature Women’s Handbag',
+      category: 'Handbags',
+      price: 135,
+      description: 'Structured pebbled vegan-leather everyday tote with gold hardware and satin interior pouch.',
+      tag: 'Women’s Edit',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+    {
+      id: 'prod-mini-crossbody',
+      name: 'Evening Chain Crossbody Bag',
+      category: 'Handbags',
+      price: 95,
+      description: 'Quilted clutch-to-crossbody handbag designed for brunch, date nights, and travel.',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+    {
+      id: 'prod-crown-set',
+      name: 'Silk Bonnet & Gold Hair Clip Set',
+      category: 'Accessories',
+      price: 42,
+      description: 'Mulberry silk-lined overnight bonnet paired with sculpted 18K gold-plated claw clips.',
+      tag: 'Gift Pick',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+    {
+      id: 'prod-hoop-pins',
+      name: '18K Gold-Plated Statement Hoops & Pins',
+      category: 'Accessories',
+      price: 48,
+      description: 'Tarnish-resistant everyday hoops and decorative braid cuffs crafted for women.',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+    {
+      id: 'prod-scalp-elixir',
+      name: 'Botanical Scalp & Edge Elixir',
+      category: 'Hair Care',
+      price: 34,
+      description: 'Rosemary, batana, and jojoba oil blend to nourish braids, locs, and natural edges.',
+      stockStatus: 'in-stock',
+      active: true,
+    },
+  ],
   discounts: [
     {
       id: 'opening-20',

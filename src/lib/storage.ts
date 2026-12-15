@@ -4,11 +4,14 @@ import {
   type BookingStatus,
   type BraiderPhoto,
   type DiscountOffer,
+  type OrderStatus,
   type SalonState,
+  type ShopOrder,
 } from '@/data/salon'
 
 const LOCAL_STATE_KEY = 'nk_salon_state_v1'
 const LOCAL_BOOKINGS_KEY = 'nk_salon_bookings_v1'
+const LOCAL_ORDERS_KEY = 'nk_salon_orders_v1'
 const LOCAL_ADMIN_AUTH_KEY = 'nk_salon_admin_auth_v1'
 const LOCAL_ADMIN_PASS_KEY = 'nk_salon_admin_pass_v1'
 const LOCAL_BRAIDER_AUTH_KEY = 'nk_salon_braider_auth_v1'
@@ -57,6 +60,7 @@ function normalizeSalonState(parsed: Partial<SalonState> | null | undefined): Sa
       ...(parsed.heroVideo ?? {}),
     },
     gallery: Array.isArray(parsed.gallery) ? parsed.gallery : defaults.gallery,
+    products: Array.isArray(parsed.products) ? parsed.products : defaults.products,
     discounts: Array.isArray(parsed.discounts) ? parsed.discounts : defaults.discounts,
     updates: Array.isArray(parsed.updates) ? parsed.updates : defaults.updates,
     services: Array.isArray(parsed.services) ? parsed.services : defaults.services,
@@ -92,6 +96,19 @@ function readLocalBookings(): BookingRecord[] {
 
 function writeLocalBookings(bookings: BookingRecord[]): void {
   localStorage.setItem(LOCAL_BOOKINGS_KEY, JSON.stringify(bookings))
+}
+
+function readLocalOrders(): ShopOrder[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_ORDERS_KEY)
+    return raw ? (JSON.parse(raw) as ShopOrder[]) : []
+  } catch {
+    return []
+  }
+}
+
+function writeLocalOrders(orders: ShopOrder[]): void {
+  localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders))
 }
 
 async function tryApi<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T | null> {
@@ -199,6 +216,7 @@ export async function fetchAdminDashboard(): Promise<{
   authenticated: boolean
   state: SalonState
   bookings: BookingRecord[]
+  orders: ShopOrder[]
 }> {
   try {
     const res = await fetch('/api/admin/dashboard', { credentials: 'include' })
@@ -209,14 +227,20 @@ export async function fetchAdminDashboard(): Promise<{
           authenticated: false,
           state: readLocalState(),
           bookings: [],
+          orders: [],
         }
       }
       if (res.ok) {
-        const data = (await res.json()) as { state: Partial<SalonState> | null; bookings: BookingRecord[] }
+        const data = (await res.json()) as {
+          state: Partial<SalonState> | null
+          bookings: BookingRecord[]
+          orders?: ShopOrder[]
+        }
         return {
           authenticated: true,
           state: data.state ? normalizeSalonState(data.state) : readLocalState(),
           bookings: data.bookings ?? [],
+          orders: data.orders ?? [],
         }
       }
     }
@@ -229,7 +253,58 @@ export async function fetchAdminDashboard(): Promise<{
     authenticated: isLocalAuthed,
     state: readLocalState(),
     bookings: isLocalAuthed ? readLocalBookings() : [],
+    orders: isLocalAuthed ? readLocalOrders() : [],
   }
+}
+
+export type CreateShopOrderPayload = Omit<ShopOrder, 'id' | 'createdAt' | 'status'>
+
+export async function createShopOrder(payload: CreateShopOrderPayload): Promise<ShopOrder> {
+  const apiRes = await tryApi<{ order: ShopOrder }>('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }).catch((err) => {
+    if (err instanceof Error && !err.message.includes('404')) throw err
+    return null
+  })
+
+  if (apiRes?.order) {
+    return apiRes.order
+  }
+
+  const order: ShopOrder = {
+    ...payload,
+    id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: new Date().toISOString(),
+    status: 'pending',
+  }
+  const orders = [order, ...readLocalOrders()]
+  writeLocalOrders(orders)
+  return order
+}
+
+export async function updateAdminOrder(
+  orderId: string,
+  action: { status?: OrderStatus; delete?: boolean },
+): Promise<ShopOrder[]> {
+  const apiRes = await tryApi<{ orders: ShopOrder[] }>('/api/admin/orders', {
+    method: 'PATCH',
+    body: JSON.stringify({ orderId, ...action }),
+  }).catch((err) => {
+    if (err instanceof Error && err.message.includes('Unauthorized')) throw err
+    return null
+  })
+
+  if (apiRes?.orders) {
+    return apiRes.orders
+  }
+
+  const existing = readLocalOrders()
+  const next = action.delete
+    ? existing.filter((o) => o.id !== orderId)
+    : existing.map((o) => (o.id === orderId && action.status ? { ...o, status: action.status } : o))
+  writeLocalOrders(next)
+  return next
 }
 
 export async function saveAdminState(nextState: SalonState): Promise<SalonState> {

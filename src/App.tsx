@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { AdminDashboard } from '@/components/AdminDashboard'
 import { BookingModal } from '@/components/BookingModal'
 import { BraiderPortalModal } from '@/components/BraiderPortalModal'
+import { ShopBagModal, type BagLine } from '@/components/ShopBagModal'
 import {
   DEFAULT_SALON_STATE,
+  SHOP_CATEGORIES,
   STUDIO_PILLARS,
   type SalonState,
   type ServiceItem,
+  type ShopProduct,
 } from '@/data/salon'
 import { calcDiscountedPrice, fetchPublicSalon, formatSocialUrl } from '@/lib/storage'
 
@@ -53,6 +56,10 @@ export default function App() {
   } | null>(null)
   const [videoPaused, setVideoPaused] = useState(false)
   const heroVideoRef = useRef<HTMLVideoElement | null>(null)
+  const [bag, setBag] = useState<BagLine[]>([])
+  const [bagOpen, setBagOpen] = useState(false)
+  const [shopCategory, setShopCategory] = useState<string>('All')
+  const [addedProductId, setAddedProductId] = useState<string | null>(null)
 
   useEffect(() => {
     const onPopState = () => setIsAdminRoute(isAdminLocation())
@@ -205,6 +212,9 @@ export default function App() {
             <a href="#services" className="text-xs text-black/70 transition-colors hover:text-black">
               Services
             </a>
+            <a href="#shop" className="text-xs text-black/70 transition-colors hover:text-black">
+              Shop
+            </a>
             <a href="#braiders" className="text-xs text-black/70 transition-colors hover:text-black">
               Braiders
             </a>
@@ -217,6 +227,15 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-3">
+            {bag.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setBagOpen(true)}
+                className="hidden items-center gap-1.5 rounded-full border border-black/15 bg-black/[0.03] px-3.5 py-2 text-xs font-medium text-black transition-colors hover:bg-black hover:text-white md:inline-flex"
+              >
+                Bag ({bag.reduce((sum, item) => sum + item.quantity, 0)})
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openBooking()}
@@ -277,6 +296,13 @@ export default function App() {
                 className="flex min-h-[44px] items-center border-b border-black/[0.04]"
               >
                 Services
+              </a>
+              <a
+                href="#shop"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-[44px] items-center border-b border-black/[0.04]"
+              >
+                Women&apos;s Shop
               </a>
               <a
                 href="#braiders"
@@ -681,6 +707,206 @@ export default function App() {
           </div>
         </div>
       </section>
+
+      {(() => {
+        const activeProducts = (salonState.products || []).filter((item) => item.active)
+        if (activeProducts.length === 0) return null
+        const bagTotalCount = bag.reduce((sum, item) => sum + item.quantity, 0)
+        const bagSubtotal = bag.reduce((sum, item) => sum + item.product.price * item.quantity, 0)
+        const filteredProducts =
+          shopCategory === 'All'
+            ? activeProducts
+            : activeProducts.filter((item) => item.category === shopCategory)
+
+        const addToBag = (product: ShopProduct, openDrawer = false) => {
+          if (product.stockStatus === 'sold-out') return
+          setBag((prev) => {
+            const existing = prev.find((line) => line.product.id === product.id)
+            if (existing) {
+              return prev.map((line) =>
+                line.product.id === product.id ? { ...line, quantity: line.quantity + 1 } : line,
+              )
+            }
+            return [...prev, { product, quantity: 1 }]
+          })
+          setAddedProductId(product.id)
+          window.setTimeout(() => {
+            setAddedProductId((curr) => (curr === product.id ? null : curr))
+          }, 1600)
+          if (openDrawer) setBagOpen(true)
+        }
+
+        return (
+          <section
+            id="shop"
+            className="border-t border-black/[0.05] bg-[#f7f4f0] px-5 py-16 sm:py-24 md:py-28"
+          >
+            <div className="mx-auto max-w-[1100px]">
+              <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+                <div>
+                  <div className="text-xs font-medium tracking-[0.04em] text-[#b4533c]">
+                    NK Women&apos;s Boutique
+                  </div>
+                  <h2 className="mt-3 text-[clamp(30px,4vw,46px)] font-semibold tracking-[-0.03em] leading-[1.1] text-black">
+                    Hair extensions, wigs, handbags &amp; accessories.
+                  </h2>
+                  <p className="mt-3 max-w-[540px] text-[15px] leading-[1.6] text-black/65">
+                    Curated exclusively for women — raw bundling extensions, HD lace wigs, boutique handbags, silk bonnets, and beauty essentials available for salon pickup or delivery.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setBagOpen(true)}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-black px-5 py-2.5 text-xs font-medium text-white transition-transform hover:scale-[1.02]"
+                  >
+                    <span>Shopping Bag</span>
+                    <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold">
+                      {bagTotalCount} {bagTotalCount === 1 ? 'item' : 'items'} · ${bagSubtotal}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-8 flex flex-wrap gap-2">
+                {['All', ...SHOP_CATEGORIES].map((cat) => {
+                  const count =
+                    cat === 'All'
+                      ? activeProducts.length
+                      : activeProducts.filter((item) => item.category === cat).length
+                  if (cat !== 'All' && count === 0) return null
+                  const active = shopCategory === cat
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setShopCategory(cat)}
+                      className={`min-h-[38px] rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+                        active
+                          ? 'bg-black text-white'
+                          : 'border border-black/10 bg-white text-black/70 hover:text-black'
+                      }`}
+                    >
+                      {cat} ({count})
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {filteredProducts.map((product) => {
+                  const soldOut = product.stockStatus === 'sold-out'
+                  const lowStock = product.stockStatus === 'low-stock'
+                  const justAdded = addedProductId === product.id
+                  const bgTone =
+                    product.category === 'Wigs'
+                      ? 'from-[#2a211c] to-[#171311] text-white'
+                      : product.category === 'Handbags'
+                        ? 'from-[#d9b99b] to-[#b58d6b] text-[#1a1410]'
+                        : product.category === 'Hair Extensions'
+                          ? 'from-[#efe4d8] to-[#dcc6b0] text-[#1a1410]'
+                          : product.category === 'Accessories'
+                            ? 'from-[#f4dcd6] to-[#e4bbb2] text-[#1a1410]'
+                            : 'from-[#e5ebe3] to-[#cad7c6] text-[#1a1410]'
+
+                  return (
+                    <article
+                      key={product.id}
+                      className="group flex flex-col justify-between overflow-hidden rounded-[22px] border border-black/[0.06] bg-white transition-transform hover:-translate-y-1"
+                    >
+                      <div>
+                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-black/5">
+                          {product.imageUrl ? (
+                            <img
+                              src={product.imageUrl}
+                              alt={product.name}
+                              loading="lazy"
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div
+                              className={`flex h-full w-full flex-col justify-between bg-gradient-to-br p-5 ${bgTone}`}
+                            >
+                              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] opacity-75">
+                                {product.category}
+                              </span>
+                              <div className="font-serif text-xl italic leading-tight opacity-90">
+                                {product.name}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                            <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-medium text-black shadow-sm">
+                              {product.category}
+                            </span>
+                            {product.tag && (
+                              <span className="rounded-full bg-black px-2.5 py-0.5 text-[10px] font-medium text-white shadow-sm">
+                                {product.tag}
+                              </span>
+                            )}
+                          </div>
+
+                          {soldOut ? (
+                            <span className="absolute right-3 bottom-3 rounded-full bg-black/80 px-2.5 py-0.5 text-[10px] font-medium text-white">
+                              Sold out
+                            </span>
+                          ) : lowStock ? (
+                            <span className="absolute right-3 bottom-3 rounded-full bg-[#b4533c] px-2.5 py-0.5 text-[10px] font-medium text-white">
+                              Low stock
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="p-5">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-base font-semibold leading-snug text-black">
+                              {product.name}
+                            </h3>
+                            <span className="shrink-0 text-sm font-semibold text-black">
+                              ${product.price}
+                            </span>
+                          </div>
+                          <p className="mt-2 line-clamp-3 text-xs leading-[1.6] text-black/60">
+                            {product.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 border-t border-black/[0.05] px-5 py-3.5">
+                        <button
+                          type="button"
+                          disabled={soldOut}
+                          onClick={() => addToBag(product, false)}
+                          className={`min-h-[38px] flex-1 rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+                            soldOut
+                              ? 'cursor-not-allowed bg-black/10 text-black/40'
+                              : justAdded
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-black text-white hover:bg-black/85'
+                          }`}
+                        >
+                          {soldOut ? 'Sold out' : justAdded ? 'Added to bag ✓' : 'Add to bag'}
+                        </button>
+                        {!soldOut && (
+                          <button
+                            type="button"
+                            onClick={() => addToBag(product, true)}
+                            className="min-h-[38px] rounded-full border border-black/15 px-3 py-2 text-xs font-medium text-black/75 hover:bg-black hover:text-white"
+                          >
+                            Order
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            </div>
+          </section>
+        )
+      })()}
 
       <section id="braiders" className="px-5 py-16 sm:py-24 md:py-32">
         <div className="mx-auto max-w-6xl">
@@ -1128,6 +1354,9 @@ export default function App() {
             <a href="#services" className="hover:text-black">
               Services
             </a>
+            <a href="#shop" className="hover:text-black">
+              Shop
+            </a>
             <a href="#braiders" className="hover:text-black">
               Braiders
             </a>
@@ -1184,6 +1413,41 @@ export default function App() {
         onStateUpdated={(next) => setSalonState(next)}
         onClose={() => setPortalOpen(false)}
       />
+
+      <ShopBagModal
+        open={bagOpen}
+        salonName={salonState.studioInfo.salonName}
+        studioEmail={salonState.studioInfo.email}
+        bag={bag}
+        discounts={salonState.discounts}
+        onUpdateQty={(productId, delta) => {
+          setBag((prev) =>
+            prev
+              .map((line) =>
+                line.product.id === productId ? { ...line, quantity: line.quantity + delta } : line,
+              )
+              .filter((line) => line.quantity > 0),
+          )
+        }}
+        onRemoveItem={(productId) => {
+          setBag((prev) => prev.filter((line) => line.product.id !== productId))
+        }}
+        onOrderPlaced={() => setBag([])}
+        onClose={() => setBagOpen(false)}
+      />
+
+      {bag.length > 0 && !bagOpen && (
+        <button
+          type="button"
+          onClick={() => setBagOpen(true)}
+          className="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-black px-4 py-3 text-xs font-medium text-white shadow-xl transition-transform hover:scale-[1.03] md:hidden"
+        >
+          <span>Bag ({bag.reduce((sum, item) => sum + item.quantity, 0)})</span>
+          <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px]">
+            ${bag.reduce((sum, item) => sum + item.product.price * item.quantity, 0)}
+          </span>
+        </button>
+      )}
 
       {lightboxPhoto && (
         <div

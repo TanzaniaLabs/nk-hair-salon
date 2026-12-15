@@ -1,5 +1,6 @@
 const STATE_KEY = 'salon_state_v1'
 const BOOKINGS_KEY = 'salon_bookings_v1'
+const ORDERS_KEY = 'salon_orders_v1'
 const ADMIN_CONFIG_KEY = 'salon_admin_config_v1'
 const SESSION_COOKIE = 'nk_admin_session'
 const BRAIDER_COOKIE = 'nk_braider_session'
@@ -124,6 +125,12 @@ async function getSalonState(env) {
 async function getBookings(env) {
   if (!env.SALON_KV) return []
   const stored = await env.SALON_KV.get(BOOKINGS_KEY, 'json')
+  return Array.isArray(stored) ? stored : []
+}
+
+async function getOrders(env) {
+  if (!env.SALON_KV) return []
+  const stored = await env.SALON_KV.get(ORDERS_KEY, 'json')
   return Array.isArray(stored) ? stored : []
 }
 
@@ -296,6 +303,30 @@ export default {
       return json({ booking, bookedSlotIds: nextBookedIds }, 201)
     }
 
+    if (url.pathname === '/api/orders' && request.method === 'POST') {
+      let body
+      try {
+        body = await request.json()
+      } catch {
+        return json({ error: 'Invalid JSON payload' }, 400)
+      }
+      if (!body.clientName || !body.clientEmail || !Array.isArray(body.items) || body.items.length === 0) {
+        return json({ error: 'Missing required order fields' }, 400)
+      }
+      const order = {
+        ...body,
+        id: `ord_${Date.now()}_${randomHex(3)}`,
+        createdAt: new Date().toISOString(),
+        status: 'pending',
+      }
+      const orders = await getOrders(env)
+      const nextOrders = [order, ...orders]
+      if (env.SALON_KV) {
+        await env.SALON_KV.put(ORDERS_KEY, JSON.stringify(nextOrders))
+      }
+      return json({ order }, 201)
+    }
+
     if (url.pathname === '/api/braider/login' && request.method === 'POST') {
       let body
       try {
@@ -417,8 +448,12 @@ export default {
       }
 
       if (url.pathname === '/api/admin/dashboard' && request.method === 'GET') {
-        const [state, bookings] = await Promise.all([getSalonState(env), getBookings(env)])
-        return json({ state, bookings })
+        const [state, bookings, orders] = await Promise.all([
+          getSalonState(env),
+          getBookings(env),
+          getOrders(env),
+        ])
+        return json({ state, bookings, orders })
       }
 
       if (url.pathname === '/api/admin/state' && request.method === 'PUT') {
@@ -474,6 +509,28 @@ export default {
           }
         }
         return json({ bookings: nextBookings, bookedSlotIds: nextBookedIds })
+      }
+
+      if (url.pathname === '/api/admin/orders' && request.method === 'PATCH') {
+        let body
+        try {
+          body = await request.json()
+        } catch {
+          return json({ error: 'Invalid JSON' }, 400)
+        }
+        const orders = await getOrders(env)
+        let nextOrders = orders
+        if (body.delete) {
+          nextOrders = orders.filter((o) => o.id !== body.orderId)
+        } else if (body.status) {
+          nextOrders = orders.map((o) =>
+            o.id === body.orderId ? { ...o, status: body.status } : o,
+          )
+        }
+        if (env.SALON_KV) {
+          await env.SALON_KV.put(ORDERS_KEY, JSON.stringify(nextOrders))
+        }
+        return json({ orders: nextOrders })
       }
 
       if (url.pathname === '/api/admin/password' && request.method === 'POST') {

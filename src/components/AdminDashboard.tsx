@@ -3,6 +3,7 @@ import {
   BACKDROP_PRESETS,
   DEFAULT_SALON_STATE,
   HOLIDAY_PRESETS,
+  SHOP_CATEGORIES,
   type BookingRecord,
   type BookingStatus,
   type BraiderPhoto,
@@ -10,9 +11,14 @@ import {
   type DiscountOffer,
   type GalleryPhoto,
   type HolidayPresetId,
+  type OrderStatus,
   type SalonState,
   type SalonUpdate,
   type ServiceItem,
+  type ShopCategory,
+  type ShopOrder,
+  type ShopProduct,
+  type StockStatus,
 } from '@/data/salon'
 import {
   adminLogin,
@@ -24,10 +30,11 @@ import {
   readVideoDuration,
   saveAdminState,
   updateAdminBooking,
+  updateAdminOrder,
   uploadMediaFile,
 } from '@/lib/storage'
 
-type AdminTab = 'bookings' | 'media' | 'services' | 'braiders' | 'promos' | 'holidays' | 'studio'
+type AdminTab = 'bookings' | 'shop' | 'media' | 'services' | 'braiders' | 'promos' | 'holidays' | 'studio'
 
 type AdminDashboardProps = {
   onStateUpdated: (state: SalonState) => void
@@ -53,9 +60,21 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
   const [activeTab, setActiveTab] = useState<AdminTab>('bookings')
   const [state, setState] = useState<SalonState>(DEFAULT_SALON_STATE)
   const [bookings, setBookings] = useState<BookingRecord[]>([])
+  const [orders, setOrders] = useState<ShopOrder[]>([])
   const [bookingFilter, setBookingFilter] = useState<'all' | BookingStatus>('all')
+  const [orderFilter, setOrderFilter] = useState<'all' | OrderStatus>('all')
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+
+  // New Shop Product form
+  const [newProdName, setNewProdName] = useState('')
+  const [newProdCat, setNewProdCat] = useState<ShopCategory>('Hair Extensions')
+  const [newProdPrice, setNewProdPrice] = useState('120')
+  const [newProdStock, setNewProdStock] = useState<StockStatus>('in-stock')
+  const [newProdTag, setNewProdTag] = useState('')
+  const [newProdDesc, setNewProdDesc] = useState('')
+  const [newProdFile, setNewProdFile] = useState<File | null>(null)
+  const [prodUploading, setProdUploading] = useState(false)
 
   // New Service form
   const [newSvcName, setNewSvcName] = useState('')
@@ -131,6 +150,7 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
         setAuthenticated(res.authenticated)
         setState(res.state)
         setBookings(res.bookings)
+        setOrders(res.orders)
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -165,6 +185,7 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
       setAuthenticated(dash.authenticated)
       setState(dash.state)
       setBookings(dash.bookings)
+      setOrders(dash.orders)
       setPasscode('')
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : 'Invalid admin passcode')
@@ -572,6 +593,7 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
 
   const tabs: { id: AdminTab; label: string }[] = [
     { id: 'bookings', label: `Bookings (${bookings.length})` },
+    { id: 'shop', label: `Shop & Orders (${orders.length})` },
     { id: 'media', label: 'Hero Video & Gallery' },
     { id: 'services', label: 'Prices & Services' },
     { id: 'braiders', label: 'Team & Braiders' },
@@ -770,6 +792,431 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
                 ))}
               </div>
             )}
+          </section>
+        )}
+
+        {activeTab === 'shop' && (
+          <section className="space-y-8">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {[
+                ['Shop Orders', String(orders.length)],
+                ['Pending Orders', String(orders.filter((o) => o.status === 'pending').length)],
+                ['Active Products', String((state.products ?? []).filter((p) => p.active).length)],
+                [
+                  'Boutique Revenue',
+                  `$${orders
+                    .filter((o) => o.status !== 'cancelled')
+                    .reduce((sum, o) => sum + (o.total || 0), 0)}`,
+                ],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-2xl bg-white p-5 shadow-xs">
+                  <p className="text-xs text-black/50">{label}</p>
+                  <p className="mt-2 text-3xl font-semibold tracking-tight">{value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-2xl font-semibold tracking-tight">Shop Orders Log</h2>
+                <div className="flex flex-wrap gap-2">
+                  {(['all', 'pending', 'confirmed', 'ready', 'completed', 'cancelled'] as const).map(
+                    (f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setOrderFilter(f)}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-medium capitalize ${
+                          orderFilter === f
+                            ? 'bg-black text-white'
+                            : 'bg-white text-black/65 hover:text-black'
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              {(orderFilter === 'all'
+                ? orders
+                : orders.filter((o) => o.status === orderFilter)
+              ).length === 0 ? (
+                <div className="rounded-3xl bg-white p-8 text-center">
+                  <p className="text-sm font-medium text-black/70">No boutique orders in this view yet.</p>
+                  <p className="mt-1 text-xs text-black/45">
+                    Orders placed for hair extensions, wigs, handbags, or accessories appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {(orderFilter === 'all'
+                    ? orders
+                    : orders.filter((o) => o.status === orderFilter)
+                  ).map((order) => (
+                    <article
+                      key={order.id}
+                      className="flex flex-col justify-between gap-4 rounded-2xl bg-white p-6 shadow-xs md:flex-row md:items-center"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <h3 className="text-base font-semibold">{order.clientName}</h3>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                              order.status === 'ready' || order.status === 'confirmed'
+                                ? 'bg-[#e7f7ec] text-[#1b6f3d]'
+                                : order.status === 'completed'
+                                  ? 'bg-black text-white'
+                                  : order.status === 'cancelled'
+                                    ? 'bg-red-50 text-red-700'
+                                    : 'bg-[#ead9c4] text-[#7f4434]'
+                            }`}
+                          >
+                            {order.status}
+                          </span>
+                          <span className="rounded-full bg-[#f5f5f7] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
+                            {order.fulfillment === 'pickup' ? 'Salon Pickup' : 'Delivery'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-black/75">
+                          <strong>Total: ${order.total}</strong> ·{' '}
+                          {order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
+                        </p>
+                        <p className="text-xs text-black/50">
+                          {order.clientEmail}
+                          {order.clientPhone ? ` · ${order.clientPhone}` : ''}
+                          {order.fulfillment === 'delivery' ? ` · ${order.deliveryAddress}` : ''}
+                          {order.notes ? ` · Notes: "${order.notes}"` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {order.status === 'pending' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const next = await updateAdminOrder(order.id, { status: 'confirmed' })
+                              setOrders(next)
+                              notify('Order confirmed')
+                            }}
+                            className="rounded-full bg-[#1b6f3d] px-3.5 py-1.5 text-xs font-medium text-white"
+                          >
+                            Confirm
+                          </button>
+                        )}
+                        {order.status !== 'ready' && order.status !== 'completed' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const next = await updateAdminOrder(order.id, { status: 'ready' })
+                              setOrders(next)
+                              notify('Marked ready')
+                            }}
+                            className="rounded-full bg-[#ead9c4] px-3.5 py-1.5 text-xs font-medium text-[#7f4434]"
+                          >
+                            Mark Ready
+                          </button>
+                        )}
+                        {order.status !== 'completed' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const next = await updateAdminOrder(order.id, { status: 'completed' })
+                              setOrders(next)
+                              notify('Order completed')
+                            }}
+                            className="rounded-full bg-black px-3.5 py-1.5 text-xs font-medium text-white"
+                          >
+                            Complete
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const next = await updateAdminOrder(order.id, { delete: true })
+                            setOrders(next)
+                            notify('Order removed')
+                          }}
+                          className="rounded-full px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-6 border-t border-black/[0.08] pt-8">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-tight">
+                    Women&apos;s Boutique Inventory
+                  </h2>
+                  <p className="text-xs text-black/55">
+                    Add or edit hair extensions, wigs, women&apos;s handbags, accessories, and care
+                    products.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => persistState(state, 'Boutique catalog saved')}
+                  className="rounded-full bg-black px-6 py-2.5 text-xs font-medium text-white"
+                >
+                  {saving ? 'Saving...' : 'Save Catalog Changes'}
+                </button>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  if (!newProdName.trim()) return
+                  setProdUploading(true)
+                  try {
+                    let imageUrl: string | undefined
+                    let imageMediaId: string | undefined
+                    if (newProdFile) {
+                      const uploaded = await uploadMediaFile(newProdFile)
+                      imageUrl = uploaded.url
+                      imageMediaId = uploaded.id
+                    }
+                    const item: ShopProduct = {
+                      id: `prod_${Date.now().toString(36)}`,
+                      name: newProdName.trim(),
+                      category: newProdCat,
+                      price: Math.max(1, Number(newProdPrice) || 50),
+                      description:
+                        newProdDesc.trim() ||
+                        `Curated ${newProdCat.toLowerCase()} piece from NK HAIR SALON Boutique.`,
+                      tag: newProdTag.trim() || undefined,
+                      imageUrl,
+                      imageMediaId,
+                      stockStatus: newProdStock,
+                      active: true,
+                    }
+                    await persistState(
+                      { ...state, products: [item, ...(state.products ?? [])] },
+                      `${item.name} added to shop`,
+                    )
+                    setNewProdName('')
+                    setNewProdTag('')
+                    setNewProdDesc('')
+                    setNewProdFile(null)
+                  } catch (err) {
+                    notify(err instanceof Error ? err.message : 'Unable to add product')
+                  } finally {
+                    setProdUploading(false)
+                  }
+                }}
+                className="space-y-4 rounded-3xl bg-white p-6 shadow-xs"
+              >
+                <h3 className="text-base font-semibold">Add New Boutique Product</h3>
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <input
+                    type="text"
+                    required
+                    value={newProdName}
+                    onChange={(e) => setNewProdName(e.target.value)}
+                    placeholder="Product name (e.g. Raw Deep Wave 24in)"
+                    className="rounded-xl border border-black/15 px-3.5 py-2 text-base sm:col-span-2 sm:text-sm"
+                  />
+                  <select
+                    value={newProdCat}
+                    onChange={(e) => setNewProdCat(e.target.value as ShopCategory)}
+                    className="rounded-xl border border-black/15 bg-white px-3 py-2 text-base sm:text-sm"
+                  >
+                    {SHOP_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={newProdPrice}
+                    onChange={(e) => setNewProdPrice(e.target.value)}
+                    placeholder="Price ($)"
+                    className="rounded-xl border border-black/15 px-3.5 py-2 text-base sm:text-sm"
+                  />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <select
+                    value={newProdStock}
+                    onChange={(e) => setNewProdStock(e.target.value as StockStatus)}
+                    className="rounded-xl border border-black/15 bg-white px-3 py-2 text-base sm:text-sm"
+                  >
+                    <option value="in-stock">In Stock</option>
+                    <option value="low-stock">Low Stock</option>
+                    <option value="sold-out">Sold Out</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={newProdTag}
+                    onChange={(e) => setNewProdTag(e.target.value)}
+                    placeholder="Optional badge (e.g. New Arrival)"
+                    className="rounded-xl border border-black/15 px-3.5 py-2 text-base sm:text-sm"
+                  />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setNewProdFile(e.target.files?.[0] || null)}
+                    className="block w-full rounded-xl border border-dashed border-black/25 bg-[#f5f5f7] px-3 py-2 text-xs"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={newProdDesc}
+                  onChange={(e) => setNewProdDesc(e.target.value)}
+                  placeholder="Product details (length, material, color, fit)..."
+                  className="w-full rounded-xl border border-black/15 px-3.5 py-2 text-base sm:text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={prodUploading}
+                  className="rounded-full bg-black px-6 py-2.5 text-xs font-medium text-white disabled:opacity-50"
+                >
+                  {prodUploading ? 'Uploading...' : '+ Add Product to Shop'}
+                </button>
+              </form>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {(state.products ?? []).map((product) => (
+                  <article key={product.id} className="space-y-3 rounded-2xl bg-white p-5 shadow-xs">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        {product.imageUrl ? (
+                          <img
+                            src={product.imageUrl}
+                            alt={product.name}
+                            className="h-14 w-14 rounded-xl object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#ead9c4] text-[10px] font-semibold text-[#7f4434]">
+                            {product.category.split(' ')[0]}
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-[11px] font-semibold text-[#9a533e]">
+                            {product.category}
+                          </p>
+                          <p className="text-sm font-semibold">{product.name}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <label className="flex items-center gap-1.5 text-xs text-black/70">
+                          <input
+                            type="checkbox"
+                            checked={product.active}
+                            onChange={(e) => {
+                              const products = state.products.map((p) =>
+                                p.id === product.id ? { ...p, active: e.target.checked } : p,
+                              )
+                              setState({ ...state, products })
+                            }}
+                          />
+                          Live
+                        </label>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteMediaFile(product.imageMediaId)
+                            const products = state.products.filter((p) => p.id !== product.id)
+                            await persistState({ ...state, products }, 'Product removed')
+                          }}
+                          className="text-xs text-red-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[11px] text-black/50">Price ($)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={product.price}
+                          onChange={(e) => {
+                            const products = state.products.map((p) =>
+                              p.id === product.id
+                                ? { ...p, price: Number(e.target.value) || 0 }
+                                : p,
+                            )
+                            setState({ ...state, products })
+                          }}
+                          className="mt-1 w-full rounded-xl border border-black/15 px-3 py-1.5 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-black/50">Stock</label>
+                        <select
+                          value={product.stockStatus}
+                          onChange={(e) => {
+                            const products = state.products.map((p) =>
+                              p.id === product.id
+                                ? { ...p, stockStatus: e.target.value as StockStatus }
+                                : p,
+                            )
+                            setState({ ...state, products })
+                          }}
+                          className="mt-1 w-full rounded-xl border border-black/15 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="in-stock">In Stock</option>
+                          <option value="low-stock">Low Stock</option>
+                          <option value="sold-out">Sold Out</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-black/50">Photo</label>
+                        <label className="mt-1 block cursor-pointer rounded-xl border border-black/15 bg-[#f5f5f7] px-2.5 py-1.5 text-center text-xs font-medium">
+                          Upload
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="sr-only"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0]
+                              if (!file) return
+                              try {
+                                const uploaded = await uploadMediaFile(file)
+                                await deleteMediaFile(product.imageMediaId)
+                                const products = state.products.map((p) =>
+                                  p.id === product.id
+                                    ? { ...p, imageUrl: uploaded.url, imageMediaId: uploaded.id }
+                                    : p,
+                                )
+                                await persistState({ ...state, products }, 'Product photo updated')
+                              } catch (err) {
+                                notify(err instanceof Error ? err.message : 'Upload failed')
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={product.description}
+                      onChange={(e) => {
+                        const products = state.products.map((p) =>
+                          p.id === product.id ? { ...p, description: e.target.value } : p,
+                        )
+                        setState({ ...state, products })
+                      }}
+                      className="w-full rounded-xl border border-black/15 px-3 py-1.5 text-xs text-black/75"
+                    />
+                  </article>
+                ))}
+              </div>
+            </div>
           </section>
         )}
 
