@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   BRAIDERS,
   SALON_EMAIL,
@@ -43,18 +43,22 @@ export function BookingModal({
   const [guestPhone, setGuestPhone] = useState('')
   const [notes, setNotes] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [confirmedSlot, setConfirmedSlot] = useState<TimeSlot | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     if (!open) return
     setSubmitted(false)
+    setConfirmedSlot(null)
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose()
+        onCloseRef.current()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 
@@ -67,10 +71,12 @@ export function BookingModal({
   )
   const activeSlot: TimeSlot | undefined =
     availableSlots.find((slot) => slot.id === slotId) ?? availableSlots[0]
+  const summarySlot = submitted ? (confirmedSlot ?? activeSlot) : activeSlot
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (activeSlot) {
+      setConfirmedSlot(activeSlot)
       onSelectSlot(activeSlot.id)
       onConfirmBooking(activeSlot.id)
     }
@@ -90,7 +96,7 @@ export function BookingModal({
         `Phone: ${guestPhone || 'Not provided'}`,
         `Service: ${activeService.name} (${activeService.durationMin} min · from $${activeService.priceFrom})`,
         `Stylist: ${activeBraider.name} (${activeBraider.role})`,
-        `Requested Time: ${activeSlot ? `${activeSlot.dateLabel} at ${activeSlot.timeLabel}` : 'Next available'}`,
+        `Requested Time: ${summarySlot ? `${summarySlot.dateLabel} at ${summarySlot.timeLabel}` : 'Next available'}`,
         `Notes: ${notes || 'None'}`,
       ].join('\n'),
     )
@@ -98,8 +104,8 @@ export function BookingModal({
   }
 
   const downloadCalendarInvite = () => {
-    if (!activeSlot) return
-    const start = new Date(activeSlot.isoStart)
+    if (!summarySlot) return
+    const start = new Date(summarySlot.isoStart)
     const end = new Date(start.getTime() + activeService.durationMin * 60_000)
 
     const ics = [
@@ -107,7 +113,7 @@ export function BookingModal({
       'VERSION:2.0',
       'PRODID:-//NK HAIR SALON//Booking//EN',
       'BEGIN:VEVENT',
-      `UID:${activeSlot.id}-${Date.now()}@nkhairsalon.com`,
+      `UID:${summarySlot.id}-${Date.now()}@nkhairsalon.com`,
       `DTSTAMP:${formatIcsDate(new Date())}`,
       `DTSTART:${formatIcsDate(start)}`,
       `DTEND:${formatIcsDate(end)}`,
@@ -188,8 +194,8 @@ export function BookingModal({
               </p>
               <p>
                 <strong className="text-black">Time:</strong>{' '}
-                {activeSlot
-                  ? `${activeSlot.dateLabel} · ${activeSlot.timeLabel}`
+                {summarySlot
+                  ? `${summarySlot.dateLabel} · ${summarySlot.timeLabel}`
                   : 'Next available'}
               </p>
               <p>
@@ -209,7 +215,7 @@ export function BookingModal({
               >
                 Send to {activeBraider.name.split(' ')[0]}
               </a>
-              {activeSlot && (
+              {summarySlot && (
                 <button
                   type="button"
                   onClick={downloadCalendarInvite}
