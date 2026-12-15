@@ -17,6 +17,36 @@ export type TimeSlot = {
   available: boolean
 }
 
+export type BraiderPhoto = {
+  id: string
+  url: string
+  mediaId?: string
+  caption: string
+  serviceTag: string
+  createdAt: string
+}
+
+export type GalleryPhoto = {
+  id: string
+  url: string
+  mediaId?: string
+  title: string
+  caption: string
+  category: string
+  createdAt: string
+}
+
+export type HeroVideoConfig = {
+  enabled: boolean
+  url: string
+  mediaId?: string
+  posterUrl?: string
+  posterMediaId?: string
+  durationSec?: number
+  overlayStyle: 'card' | 'minimal'
+  headline?: string
+}
+
 export type BraiderProfile = {
   id: string
   name: string
@@ -30,6 +60,8 @@ export type BraiderProfile = {
   studio: string
   backdropClass: string
   photoUrl?: string
+  photoMediaId?: string
+  portfolio?: BraiderPhoto[]
   active: boolean
   slots: TimeSlot[]
 }
@@ -123,6 +155,8 @@ export type SalonState = {
   studioInfo: StudioInfo
   socials: SocialLinks
   holidayTheme: HolidayThemeConfig
+  heroVideo: HeroVideoConfig
+  gallery: GalleryPhoto[]
   discounts: DiscountOffer[]
   updates: SalonUpdate[]
   services: ServiceItem[]
@@ -258,6 +292,13 @@ export const DEFAULT_SALON_STATE: SalonState = {
     ...HOLIDAY_PRESETS.christmas,
     enabled: true,
   },
+  heroVideo: {
+    enabled: false,
+    url: '',
+    overlayStyle: 'card',
+    headline: 'Crafted in our chairs.',
+  },
+  gallery: [],
   discounts: [
     {
       id: 'opening-20',

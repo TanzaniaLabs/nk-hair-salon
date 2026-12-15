@@ -2,7 +2,10 @@ const STATE_KEY = 'salon_state_v1'
 const BOOKINGS_KEY = 'salon_bookings_v1'
 const ADMIN_CONFIG_KEY = 'salon_admin_config_v1'
 const SESSION_COOKIE = 'nk_admin_session'
+const BRAIDER_COOKIE = 'nk_braider_session'
 const DEFAULT_PASSCODE = 'NKSalon2026!'
+const DEFAULT_BRAIDER_PIN = 'NKTeam2026!'
+const MAX_MEDIA_BYTES = 24 * 1024 * 1024
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -62,11 +65,16 @@ async function getAdminConfig(env) {
     return {
       salt,
       passHash: await sha256Hex(`${salt}:${DEFAULT_PASSCODE}`),
+      braiderPinHash: await sha256Hex(`${salt}:${DEFAULT_BRAIDER_PIN}`),
       hmacSecret: 'local-dev-hmac-secret',
     }
   }
   const existing = await env.SALON_KV.get(ADMIN_CONFIG_KEY, 'json')
   if (existing && existing.passHash && existing.hmacSecret) {
+    if (!existing.braiderPinHash) {
+      existing.braiderPinHash = await sha256Hex(`${existing.salt}:${DEFAULT_BRAIDER_PIN}`)
+      await env.SALON_KV.put(ADMIN_CONFIG_KEY, JSON.stringify(existing))
+    }
     return existing
   }
   const salt = randomHex(16)
@@ -74,27 +82,38 @@ async function getAdminConfig(env) {
   const config = {
     salt,
     passHash: await sha256Hex(`${salt}:${initialPass}`),
+    braiderPinHash: await sha256Hex(`${salt}:${DEFAULT_BRAIDER_PIN}`),
     hmacSecret: randomHex(32),
   }
   await env.SALON_KV.put(ADMIN_CONFIG_KEY, JSON.stringify(config))
   return config
 }
 
-async function isAuthenticated(request, env) {
+async function verifySignedCookie(request, env, cookieName, expectedRole) {
   const cookies = parseCookies(request.headers.get('Cookie'))
-  const token = cookies[SESSION_COOKIE]
-  if (!token) return false
+  const token = cookies[cookieName]
+  if (!token) return null
   const [payloadB64, sig] = token.split('.')
-  if (!payloadB64 || !sig) return false
+  if (!payloadB64 || !sig) return null
   try {
     const config = await getAdminConfig(env)
     const expected = await signValue(config.hmacSecret, payloadB64)
-    if (expected !== sig) return false
+    if (expected !== sig) return null
     const payload = JSON.parse(atob(payloadB64))
-    return typeof payload.exp === 'number' && payload.exp > Date.now()
+    if (typeof payload.exp !== 'number' || payload.exp <= Date.now()) return null
+    if (expectedRole && payload.role !== expectedRole) return null
+    return payload
   } catch {
-    return false
+    return null
   }
+}
+
+async function isAuthenticated(request, env) {
+  return Boolean(await verifySignedCookie(request, env, SESSION_COOKIE, 'admin'))
+}
+
+async function getBraiderSession(request, env) {
+  return verifySignedCookie(request, env, BRAIDER_COOKIE, 'braider')
 }
 
 async function getSalonState(env) {
@@ -119,6 +138,120 @@ export default {
     if (url.pathname === '/api/salon' && request.method === 'GET') {
       const state = await getSalonState(env)
       return json({ state })
+    }
+
+    if (url.pathname.startsWith('/api/media/') && request.method === 'GET') {
+      const mediaId = url.pathname.slice('/api/media/'.length).replace(/[^a-zA-Z0-9_-]/g, '')
+      if (!mediaId || !env.SALON_KV) {
+        return new Response('Not found', { status: 404 })
+      }
+      const { value, metadata } = await env.SALON_KV.getWithMetadata(`media:${mediaId}`, 'arrayBuffer')
+      if (!value) {
+        return new Response('Media not found', { status: 404 })
+      }
+      const total = value.byteLength
+      const contentType = (metadata && metadata.contentType) || 'application/octet-stream'
+      const rangeHeader = request.headers.get('Range')
+
+      if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+        const [rawStart, rawEnd] = rangeHeader.slice(6).split('-')
+        let start = rawStart ? parseInt(rawStart, 10) : 0
+        let end = rawEnd ? parseInt(rawEnd, 10) : total - 1
+        if (Number.isNaN(start) || start < 0) start = 0
+        if (Number.isNaN(end) || end >= total) end = total - 1
+        if (start > end || start >= total) {
+          return new Response(null, {
+            status: 416,
+            headers: { 'Content-Range': `bytes */${total}` },
+          })
+        }
+        const chunk = value.slice(start, end + 1)
+        return new Response(chunk, {
+          status: 206,
+          headers: {
+            'Content-Type': contentType,
+            'Content-Range': `bytes ${start}-${end}/${total}`,
+            'Accept-Ranges': 'bytes',
+            'Content-Length': String(chunk.byteLength),
+            'Cache-Control': 'public, max-age=31536000, immutable',
+          },
+        })
+      }
+
+      return new Response(value, {
+        status: 200,
+        headers: {
+          'Content-Type': contentType,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': String(total),
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        },
+      })
+    }
+
+    if (url.pathname === '/api/media/upload' && request.method === 'POST') {
+      const adminAuthed = await isAuthenticated(request, env)
+      const braiderSession = await getBraiderSession(request, env)
+      if (!adminAuthed && !braiderSession) {
+        return json({ error: 'Sign in as Admin or Stylist to upload media' }, 401)
+      }
+      if (!env.SALON_KV) {
+        return json({ error: 'Media storage is not configured' }, 500)
+      }
+
+      let form
+      try {
+        form = await request.formData()
+      } catch {
+        return json({ error: 'Expected multipart/form-data upload' }, 400)
+      }
+      const file = form.get('file')
+      if (!file || typeof file === 'string') {
+        return json({ error: 'Missing file' }, 400)
+      }
+
+      const contentType = file.type || 'application/octet-stream'
+      if (!contentType.startsWith('image/') && !contentType.startsWith('video/')) {
+        return json({ error: 'Only image or video files are allowed' }, 400)
+      }
+
+      const buffer = await file.arrayBuffer()
+      if (buffer.byteLength > MAX_MEDIA_BYTES) {
+        return json({ error: 'File exceeds the 24 MB upload limit. Please compress or trim the video.' }, 413)
+      }
+
+      const mediaId = `m_${Date.now().toString(36)}_${randomHex(4)}`
+      await env.SALON_KV.put(`media:${mediaId}`, buffer, {
+        metadata: {
+          contentType,
+          name: file.name || mediaId,
+          size: buffer.byteLength,
+          uploadedAt: new Date().toISOString(),
+        },
+      })
+
+      return json(
+        {
+          id: mediaId,
+          url: `/api/media/${mediaId}`,
+          contentType,
+          size: buffer.byteLength,
+        },
+        201,
+      )
+    }
+
+    if (url.pathname.startsWith('/api/media/') && request.method === 'DELETE') {
+      const adminAuthed = await isAuthenticated(request, env)
+      const braiderSession = await getBraiderSession(request, env)
+      if (!adminAuthed && !braiderSession) {
+        return json({ error: 'Unauthorized' }, 401)
+      }
+      const mediaId = url.pathname.slice('/api/media/'.length).replace(/[^a-zA-Z0-9_-]/g, '')
+      if (mediaId && env.SALON_KV) {
+        await env.SALON_KV.delete(`media:${mediaId}`)
+      }
+      return json({ deleted: true })
     }
 
     if (url.pathname === '/api/bookings' && request.method === 'POST') {
@@ -161,6 +294,88 @@ export default {
       }
 
       return json({ booking, bookedSlotIds: nextBookedIds }, 201)
+    }
+
+    if (url.pathname === '/api/braider/login' && request.method === 'POST') {
+      let body
+      try {
+        body = await request.json()
+      } catch {
+        return json({ error: 'Invalid JSON' }, 400)
+      }
+      const config = await getAdminConfig(env)
+      const candidateHash = await sha256Hex(`${config.salt}:${String(body.pin || '')}`)
+      if (candidateHash !== config.braiderPinHash && candidateHash !== config.passHash) {
+        return json({ error: 'Invalid stylist PIN' }, 401)
+      }
+      const braiderId = String(body.braiderId || '')
+      const payloadB64 = btoa(
+        JSON.stringify({ role: 'braider', braiderId, exp: Date.now() + 7 * 24 * 60 * 60 * 1000 }),
+      )
+      const sig = await signValue(config.hmacSecret, payloadB64)
+      const cookie = `${BRAIDER_COOKIE}=${encodeURIComponent(`${payloadB64}.${sig}`)}; HttpOnly; Path=/; SameSite=Lax; Secure; Max-Age=${7 * 24 * 60 * 60}`
+      return json({ authenticated: true, braiderId }, 200, { 'Set-Cookie': cookie })
+    }
+
+    if (url.pathname === '/api/braider/session' && request.method === 'GET') {
+      const session = await getBraiderSession(request, env)
+      const admin = await isAuthenticated(request, env)
+      return json({ authenticated: Boolean(session || admin), braiderId: session?.braiderId || null })
+    }
+
+    if (url.pathname === '/api/braider/logout' && request.method === 'POST') {
+      return json(
+        { authenticated: false },
+        200,
+        {
+          'Set-Cookie': `${BRAIDER_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Secure; Max-Age=0`,
+        },
+      )
+    }
+
+    if (url.pathname === '/api/braider/portfolio' && (request.method === 'POST' || request.method === 'DELETE')) {
+      const session = await getBraiderSession(request, env)
+      const admin = await isAuthenticated(request, env)
+      if (!session && !admin) {
+        return json({ error: 'Unauthorized' }, 401)
+      }
+      let body
+      try {
+        body = await request.json()
+      } catch {
+        return json({ error: 'Invalid JSON' }, 400)
+      }
+      const state = await getSalonState(env)
+      if (!state || !Array.isArray(state.braiders)) {
+        return json({ error: 'Salon state not initialized yet. Save once in Admin first.' }, 404)
+      }
+      const targetId = body.braiderId || session?.braiderId
+      let nextBraiders = state.braiders
+      if (request.method === 'POST') {
+        const photo = body.photo
+        if (!photo || !photo.url) return json({ error: 'Missing photo' }, 400)
+        nextBraiders = state.braiders.map((b) =>
+          b.id === targetId
+            ? { ...b, portfolio: [photo, ...(Array.isArray(b.portfolio) ? b.portfolio : [])] }
+            : b,
+        )
+      } else {
+        nextBraiders = state.braiders.map((b) =>
+          b.id === targetId
+            ? {
+                ...b,
+                portfolio: (Array.isArray(b.portfolio) ? b.portfolio : []).filter(
+                  (p) => p.id !== body.photoId,
+                ),
+              }
+            : b,
+        )
+      }
+      const nextState = { ...state, braiders: nextBraiders }
+      if (env.SALON_KV) {
+        await env.SALON_KV.put(STATE_KEY, JSON.stringify(nextState))
+      }
+      return json({ state: nextState })
     }
 
     if (url.pathname === '/api/admin/login' && request.method === 'POST') {
@@ -281,6 +496,27 @@ export default {
           ...config,
           salt: newSalt,
           passHash: await sha256Hex(`${newSalt}:${String(body.newPasscode)}`),
+        }
+        if (env.SALON_KV) {
+          await env.SALON_KV.put(ADMIN_CONFIG_KEY, JSON.stringify(updatedConfig))
+        }
+        return json({ updated: true })
+      }
+
+      if (url.pathname === '/api/admin/braider-pin' && request.method === 'POST') {
+        let body
+        try {
+          body = await request.json()
+        } catch {
+          return json({ error: 'Invalid JSON' }, 400)
+        }
+        if (!body.newPin || String(body.newPin).length < 4) {
+          return json({ error: 'Stylist PIN must be at least 4 characters' }, 400)
+        }
+        const config = await getAdminConfig(env)
+        const updatedConfig = {
+          ...config,
+          braiderPinHash: await sha256Hex(`${config.salt}:${String(body.newPin)}`),
         }
         if (env.SALON_KV) {
           await env.SALON_KV.put(ADMIN_CONFIG_KEY, JSON.stringify(updatedConfig))

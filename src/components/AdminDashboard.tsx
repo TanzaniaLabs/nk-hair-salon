@@ -1,12 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   BACKDROP_PRESETS,
   DEFAULT_SALON_STATE,
   HOLIDAY_PRESETS,
   type BookingRecord,
   type BookingStatus,
+  type BraiderPhoto,
   type BraiderProfile,
   type DiscountOffer,
+  type GalleryPhoto,
   type HolidayPresetId,
   type SalonState,
   type SalonUpdate,
@@ -16,12 +18,16 @@ import {
   adminLogin,
   adminLogout,
   changeAdminPassword,
+  changeBraiderPin,
+  deleteMediaFile,
   fetchAdminDashboard,
+  readVideoDuration,
   saveAdminState,
   updateAdminBooking,
+  uploadMediaFile,
 } from '@/lib/storage'
 
-type AdminTab = 'bookings' | 'services' | 'braiders' | 'promos' | 'holidays' | 'studio'
+type AdminTab = 'bookings' | 'media' | 'services' | 'braiders' | 'promos' | 'holidays' | 'studio'
 
 type AdminDashboardProps = {
   onStateUpdated: (state: SalonState) => void
@@ -67,11 +73,29 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
   const [newBrEmail, setNewBrEmail] = useState('')
   const [newBrSocial, setNewBrSocial] = useState('')
   const [newBrPhoto, setNewBrPhoto] = useState('')
+  const [newBrPhotoMediaId, setNewBrPhotoMediaId] = useState<string | undefined>(undefined)
   const [newBrBackdrop, setNewBrBackdrop] = useState<string>(BACKDROP_PRESETS[0].className)
+
+  // Hero video & Website gallery upload states
+  const [videoUploading, setVideoUploading] = useState(false)
+  const [videoDurationNote, setVideoDurationNote] = useState<string | null>(null)
+  const [galleryTitle, setGalleryTitle] = useState('')
+  const [galleryCategory, setGalleryCategory] = useState('Braids')
+  const [galleryCaption, setGalleryCaption] = useState('')
+  const [galleryFile, setGalleryFile] = useState<File | null>(null)
+  const [galleryUploading, setGalleryUploading] = useState(false)
+
+  // Braider portfolio upload states
+  const [braiderPhotoCaption, setBraiderPhotoCaption] = useState<Record<string, string>>({})
+  const [braiderPhotoUploading, setBraiderPhotoUploading] = useState<string | null>(null)
 
   // New slot per braider input
   const [slotDateByBraider, setSlotDateByBraider] = useState<Record<string, string>>({})
   const [slotTimeByBraider, setSlotTimeByBraider] = useState<Record<string, string>>({})
+
+  // Stylist PIN
+  const [newBraiderPin, setNewBraiderPin] = useState('')
+  const [pinMsg, setPinMsg] = useState<string | null>(null)
 
   // New Update form
   const [newUpdTitle, setNewUpdTitle] = useState('')
@@ -214,6 +238,8 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
       studio: state.studioInfo.cityLabel,
       backdropClass: newBrBackdrop,
       photoUrl: newBrPhoto.trim() || undefined,
+      photoMediaId: newBrPhotoMediaId,
+      portfolio: [],
       active: true,
       slots: DEFAULT_NEW_SLOTS(id),
     }
@@ -223,6 +249,155 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
     setNewBrEmail('')
     setNewBrSocial('')
     setNewBrPhoto('')
+    setNewBrPhotoMediaId(undefined)
+  }
+
+  const handleHeroVideoFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setVideoUploading(true)
+    setVideoDurationNote(null)
+    try {
+      const duration = await readVideoDuration(file)
+      if (duration > 48) {
+        setVideoDurationNote(`Video is ${duration}s (recommended 30–45s for fastest load).`)
+      } else if (duration > 0) {
+        setVideoDurationNote(`Video duration: ${duration}s`)
+      }
+      const uploaded = await uploadMediaFile(file)
+      await deleteMediaFile(state.heroVideo.mediaId)
+      const nextState: SalonState = {
+        ...state,
+        heroVideo: {
+          ...state.heroVideo,
+          enabled: true,
+          url: uploaded.url,
+          mediaId: uploaded.id,
+          durationSec: duration || undefined,
+        },
+      }
+      await persistState(nextState, 'Homepage background video uploaded!')
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Video upload failed')
+    } finally {
+      setVideoUploading(false)
+      event.target.value = ''
+    }
+  }
+
+  const handleHeroPosterFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setVideoUploading(true)
+    try {
+      const uploaded = await uploadMediaFile(file)
+      await deleteMediaFile(state.heroVideo.posterMediaId)
+      await persistState(
+        {
+          ...state,
+          heroVideo: {
+            ...state.heroVideo,
+            posterUrl: uploaded.url,
+            posterMediaId: uploaded.id,
+          },
+        },
+        'Video poster uploaded',
+      )
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Poster upload failed')
+    } finally {
+      setVideoUploading(false)
+      event.target.value = ''
+    }
+  }
+
+  const handleAddGalleryPhoto = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!galleryFile) return
+    setGalleryUploading(true)
+    try {
+      const uploaded = await uploadMediaFile(galleryFile)
+      const item: GalleryPhoto = {
+        id: `gal_${Date.now().toString(36)}`,
+        url: uploaded.url,
+        mediaId: uploaded.id,
+        title: galleryTitle.trim() || `${galleryCategory} Showcase`,
+        category: galleryCategory,
+        caption: galleryCaption.trim() || 'Crafted at NK HAIR SALON.',
+        createdAt: new Date().toISOString(),
+      }
+      await persistState(
+        { ...state, gallery: [item, ...(state.gallery ?? [])] },
+        'Picture published to website gallery!',
+      )
+      setGalleryTitle('')
+      setGalleryCaption('')
+      setGalleryFile(null)
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Image upload failed')
+    } finally {
+      setGalleryUploading(false)
+    }
+  }
+
+  const handleBraiderPortraitUpload = async (
+    braiderId: string,
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setBraiderPhotoUploading(braiderId)
+    try {
+      const uploaded = await uploadMediaFile(file)
+      const existing = state.braiders.find((b) => b.id === braiderId)
+      await deleteMediaFile(existing?.photoMediaId)
+      const braiders = state.braiders.map((b) =>
+        b.id === braiderId
+          ? { ...b, photoUrl: uploaded.url, photoMediaId: uploaded.id }
+          : b,
+      )
+      await persistState({ ...state, braiders }, 'Stylist portrait updated')
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Portrait upload failed')
+    } finally {
+      setBraiderPhotoUploading(null)
+      event.target.value = ''
+    }
+  }
+
+  const handleBraiderPortfolioUpload = async (
+    braiderId: string,
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setBraiderPhotoUploading(braiderId)
+    try {
+      const uploaded = await uploadMediaFile(file)
+      const target = state.braiders.find((b) => b.id === braiderId)
+      const photo: BraiderPhoto = {
+        id: `bp_${Date.now().toString(36)}`,
+        url: uploaded.url,
+        mediaId: uploaded.id,
+        caption:
+          (braiderPhotoCaption[braiderId] || '').trim() ||
+          `Look by ${target?.name || 'NK Stylist'}`,
+        serviceTag: target?.specialties?.[0] || 'Signature Style',
+        createdAt: new Date().toISOString(),
+      }
+      const braiders = state.braiders.map((b) =>
+        b.id === braiderId
+          ? { ...b, portfolio: [photo, ...(b.portfolio ?? [])] }
+          : b,
+      )
+      await persistState({ ...state, braiders }, 'Portfolio picture added!')
+      setBraiderPhotoCaption((prev) => ({ ...prev, [braiderId]: '' }))
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Portfolio upload failed')
+    } finally {
+      setBraiderPhotoUploading(null)
+      event.target.value = ''
+    }
   }
 
   const handleAddSlot = async (braiderId: string) => {
@@ -396,6 +571,7 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
 
   const tabs: { id: AdminTab; label: string }[] = [
     { id: 'bookings', label: `Bookings (${bookings.length})` },
+    { id: 'media', label: 'Hero Video & Gallery' },
     { id: 'services', label: 'Prices & Services' },
     { id: 'braiders', label: 'Team & Braiders' },
     { id: 'promos', label: 'Updates & Discounts' },
@@ -593,6 +769,314 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
                 ))}
               </div>
             )}
+          </section>
+        )}
+
+        {activeTab === 'media' && (
+          <section className="space-y-8">
+            <div className="space-y-5 rounded-3xl bg-white p-6 shadow-xs sm:p-8">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9a533e]">
+                    Homepage Showcase
+                  </p>
+                  <h2 className="mt-1 text-2xl font-semibold tracking-tight">
+                    30–45s Background Video
+                  </h2>
+                  <p className="mt-1 text-xs text-black/55">
+                    Upload a 30–45 second MP4 or WebM clip (up to 24 MB) showing your braiding &
+                    hair work in motion, or paste a hosted video URL.
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 rounded-full bg-[#f5f5f7] px-4 py-2 text-xs font-medium">
+                  <input
+                    type="checkbox"
+                    checked={state.heroVideo.enabled}
+                    onChange={(e) =>
+                      persistState(
+                        {
+                          ...state,
+                          heroVideo: { ...state.heroVideo, enabled: e.target.checked },
+                        },
+                        e.target.checked ? 'Homepage video enabled' : 'Homepage video paused',
+                      )
+                    }
+                  />
+                  Show on homepage
+                </label>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-black/70">
+                      Upload 30–45s video file (MP4 / WebM)
+                    </label>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime"
+                      disabled={videoUploading}
+                      onChange={handleHeroVideoFile}
+                      className="mt-1.5 block w-full rounded-2xl border border-dashed border-black/25 bg-[#f5f5f7] px-4 py-3 text-xs"
+                    />
+                    {videoUploading && (
+                      <p className="mt-2 text-xs font-medium text-[#9a533e]">
+                        Uploading video to Cloudflare storage...
+                      </p>
+                    )}
+                    {videoDurationNote && (
+                      <p className="mt-2 text-xs font-medium text-[#1b6f3d]">
+                        {videoDurationNote}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-black/70">
+                      Or paste direct video URL
+                    </label>
+                    <div className="mt-1.5 flex gap-2">
+                      <input
+                        type="url"
+                        value={state.heroVideo.url}
+                        onChange={(e) =>
+                          setState({
+                            ...state,
+                            heroVideo: { ...state.heroVideo, url: e.target.value },
+                          })
+                        }
+                        placeholder="https://.../salon-reel.mp4"
+                        className="w-full rounded-xl border border-black/15 px-3.5 py-2 text-base sm:text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          persistState(
+                            {
+                              ...state,
+                              heroVideo: {
+                                ...state.heroVideo,
+                                enabled: Boolean(state.heroVideo.url.trim()),
+                              },
+                            },
+                            'Video settings saved',
+                          )
+                        }
+                        className="shrink-0 rounded-xl bg-black px-4 py-2 text-xs font-medium text-white"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-black/70">
+                        Overlay style
+                      </label>
+                      <select
+                        value={state.heroVideo.overlayStyle}
+                        onChange={(e) =>
+                          persistState(
+                            {
+                              ...state,
+                              heroVideo: {
+                                ...state.heroVideo,
+                                overlayStyle: e.target.value as 'card' | 'minimal',
+                              },
+                            },
+                            'Video overlay updated',
+                          )
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-base sm:text-sm"
+                      >
+                        <option value="minimal">Minimal Corner Badge (Full Video)</option>
+                        <option value="card">Centered Frosted Brand Card</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-black/70">
+                        Optional poster cover image
+                      </label>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={videoUploading}
+                        onChange={handleHeroPosterFile}
+                        className="mt-1.5 block w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {state.heroVideo.url && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await deleteMediaFile(state.heroVideo.mediaId)
+                        await deleteMediaFile(state.heroVideo.posterMediaId)
+                        await persistState(
+                          {
+                            ...state,
+                            heroVideo: {
+                              enabled: false,
+                              url: '',
+                              overlayStyle: state.heroVideo.overlayStyle,
+                              headline: state.heroVideo.headline,
+                            },
+                          },
+                          'Homepage video removed',
+                        )
+                      }}
+                      className="text-xs font-medium text-red-600 hover:underline"
+                    >
+                      Remove uploaded video
+                    </button>
+                  )}
+                </div>
+
+                <div className="overflow-hidden rounded-2xl bg-[#17120f] text-white">
+                  {state.heroVideo.url ? (
+                    <video
+                      src={state.heroVideo.url}
+                      poster={state.heroVideo.posterUrl}
+                      controls
+                      muted
+                      loop
+                      playsInline
+                      className="h-64 w-full object-cover sm:h-72"
+                    />
+                  ) : (
+                    <div className="flex h-64 flex-col items-center justify-center p-6 text-center sm:h-72">
+                      <p className="text-sm font-medium text-white/80">No background video yet</p>
+                      <p className="mt-1 max-w-xs text-xs text-white/45">
+                        Upload a 30–45s showcase video on the left to display live salon artistry on
+                        the homepage.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-6 rounded-3xl bg-white p-6 shadow-xs sm:p-8">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9a533e]">
+                  Website Lookbook
+                </p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight">
+                  Post Pictures on Website
+                </h2>
+                <p className="mt-1 text-xs text-black/55">
+                  Upload photos of finished styles, studio vibes, or transformations to display in
+                  the public Lookbook gallery.
+                </p>
+              </div>
+
+              <form onSubmit={handleAddGalleryPhoto} className="grid gap-4 rounded-2xl bg-[#f5f5f7] p-5 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-medium text-black/70">Choose image</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    required
+                    onChange={(e) => setGalleryFile(e.target.files?.[0] || null)}
+                    className="mt-1.5 block w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-black/70">Category</label>
+                  <select
+                    value={galleryCategory}
+                    onChange={(e) => setGalleryCategory(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-base sm:text-sm"
+                  >
+                    <option>Braids</option>
+                    <option>Boho & Fulani</option>
+                    <option>Locs</option>
+                    <option>Natural Styling</option>
+                    <option>Studio</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-black/70">Title</label>
+                  <input
+                    type="text"
+                    value={galleryTitle}
+                    onChange={(e) => setGalleryTitle(e.target.value)}
+                    placeholder="e.g. Waist-Length Knotless"
+                    className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2 text-base sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-black/70">Caption</label>
+                  <input
+                    type="text"
+                    value={galleryCaption}
+                    onChange={(e) => setGalleryCaption(e.target.value)}
+                    placeholder="Optional caption or stylist credit"
+                    className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2 text-base sm:text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={galleryUploading || !galleryFile}
+                    className="rounded-full bg-black px-6 py-2.5 text-xs font-medium text-white disabled:opacity-50"
+                  >
+                    {galleryUploading ? 'Publishing...' : '+ Post Picture to Website'}
+                  </button>
+                </div>
+              </form>
+
+              {(state.gallery?.length ?? 0) === 0 ? (
+                <p className="text-xs text-black/45">
+                  No gallery pictures posted yet. Upload your first look above.
+                </p>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {state.gallery.map((photo) => (
+                    <article
+                      key={photo.id}
+                      className="overflow-hidden rounded-2xl border border-black/[0.08] bg-white"
+                    >
+                      <img
+                        src={photo.url}
+                        alt={photo.title}
+                        className="h-48 w-full object-cover"
+                      />
+                      <div className="p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-[11px] font-semibold text-[#9a533e]">
+                              {photo.category}
+                            </p>
+                            <h3 className="text-sm font-semibold">{photo.title}</h3>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteMediaFile(photo.mediaId)
+                              await persistState(
+                                {
+                                  ...state,
+                                  gallery: state.gallery.filter((g) => g.id !== photo.id),
+                                },
+                                'Picture deleted',
+                              )
+                            }}
+                            className="text-xs text-red-600 hover:underline"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                        <p className="mt-1 text-xs text-black/55">{photo.caption}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
         )}
 
@@ -878,13 +1362,32 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
                   placeholder="Short stylist bio..."
                   className="rounded-xl border border-black/15 px-3.5 py-2.5 text-sm sm:col-span-2"
                 />
-                <input
-                  type="url"
-                  value={newBrPhoto}
-                  onChange={(e) => setNewBrPhoto(e.target.value)}
-                  placeholder="Optional portrait URL (blank = brand mark)"
-                  className="rounded-xl border border-black/15 px-3.5 py-2.5 text-sm"
-                />
+                <div className="space-y-2">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      try {
+                        const uploaded = await uploadMediaFile(file)
+                        setNewBrPhoto(uploaded.url)
+                        setNewBrPhotoMediaId(uploaded.id)
+                        notify('Portrait uploaded')
+                      } catch (err) {
+                        notify(err instanceof Error ? err.message : 'Upload failed')
+                      }
+                    }}
+                    className="block w-full rounded-xl border border-dashed border-black/25 bg-[#f5f5f7] px-3 py-2 text-xs"
+                  />
+                  <input
+                    type="url"
+                    value={newBrPhoto}
+                    onChange={(e) => setNewBrPhoto(e.target.value)}
+                    placeholder="Or paste portrait URL"
+                    className="w-full rounded-xl border border-black/15 px-3.5 py-2 text-xs"
+                  />
+                </div>
               </div>
               <button
                 type="submit"
@@ -1006,6 +1509,85 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
                         + Add Slot
                       </button>
                     </div>
+                  </div>
+
+                  <div className="border-t border-black/[0.06] pt-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <p className="text-xs font-medium text-black/65">Profile portrait</p>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={braiderPhotoUploading === braider.id}
+                          onChange={(e) => handleBraiderPortraitUpload(braider.id, e)}
+                          className="mt-1.5 block w-full rounded-xl border border-black/15 bg-[#f5f5f7] px-3 py-2 text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-medium text-black/65">
+                          Add picture to {braider.name.split(' ')[0]}&apos;s portfolio
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-2">
+                          <input
+                            type="text"
+                            value={braiderPhotoCaption[braider.id] ?? ''}
+                            onChange={(e) =>
+                              setBraiderPhotoCaption({
+                                ...braiderPhotoCaption,
+                                [braider.id]: e.target.value,
+                              })
+                            }
+                            placeholder="Caption (e.g. Boho knotless)"
+                            className="min-w-[140px] flex-1 rounded-xl border border-black/15 px-3 py-1.5 text-xs"
+                          />
+                          <label className="cursor-pointer rounded-full bg-black px-3.5 py-2 text-xs font-medium text-white">
+                            {braiderPhotoUploading === braider.id ? 'Uploading...' : '+ Upload Photo'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              disabled={braiderPhotoUploading === braider.id}
+                              onChange={(e) => handleBraiderPortfolioUpload(braider.id, e)}
+                              className="sr-only"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    {(braider.portfolio?.length ?? 0) > 0 && (
+                      <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                        {braider.portfolio?.map((photo) => (
+                          <div key={photo.id} className="relative overflow-hidden rounded-xl">
+                            <img
+                              src={photo.url}
+                              alt={photo.caption}
+                              className="h-24 w-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteMediaFile(photo.mediaId)
+                                const braiders = state.braiders.map((b) =>
+                                  b.id === braider.id
+                                    ? {
+                                        ...b,
+                                        portfolio: (b.portfolio ?? []).filter(
+                                          (p) => p.id !== photo.id,
+                                        ),
+                                      }
+                                    : b,
+                                )
+                                await persistState({ ...state, braiders }, 'Portfolio photo removed')
+                              }}
+                              className="absolute top-1.5 right-1.5 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-medium text-white"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </article>
               ))}
@@ -1495,6 +2077,47 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
                   className="rounded-full bg-black px-5 py-2.5 text-xs font-medium text-white"
                 >
                   Update Passcode
+                </button>
+              </form>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  setPinMsg(null)
+                  try {
+                    await changeBraiderPin(newBraiderPin)
+                    setNewBraiderPin('')
+                    setPinMsg('Stylist portal PIN updated.')
+                  } catch (err) {
+                    setPinMsg(err instanceof Error ? err.message : 'Unable to update PIN')
+                  }
+                }}
+                className="space-y-4 rounded-3xl bg-white p-7 shadow-xs"
+              >
+                <h3 className="text-lg font-semibold">Stylist / Braider Portal PIN</h3>
+                <p className="text-xs text-black/55">
+                  Braiders use this PIN to post portfolio pictures directly to their profile
+                  (initial default: <code className="rounded bg-black/5 px-1.5 py-0.5 font-mono">NKTeam2026!</code>).
+                </p>
+                {pinMsg && (
+                  <p className="rounded-xl bg-[#f5f5f7] px-3.5 py-2.5 text-xs font-medium text-black">
+                    {pinMsg}
+                  </p>
+                )}
+                <input
+                  type="password"
+                  required
+                  minLength={4}
+                  value={newBraiderPin}
+                  onChange={(e) => setNewBraiderPin(e.target.value)}
+                  placeholder="New stylist PIN (min 4 characters)"
+                  className="w-full rounded-xl border border-black/15 px-3.5 py-2 text-base sm:text-sm"
+                />
+                <button
+                  type="submit"
+                  className="rounded-full bg-black px-5 py-2.5 text-xs font-medium text-white"
+                >
+                  Update Stylist PIN
                 </button>
               </form>
 

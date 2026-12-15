@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AdminDashboard } from '@/components/AdminDashboard'
 import { BookingModal } from '@/components/BookingModal'
+import { BraiderPortalModal } from '@/components/BraiderPortalModal'
 import {
   DEFAULT_SALON_STATE,
   STUDIO_PILLARS,
@@ -42,6 +43,16 @@ export default function App() {
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
   const [bookingOpen, setBookingOpen] = useState(false)
   const [initialPromoCode, setInitialPromoCode] = useState('')
+  const [portalOpen, setPortalOpen] = useState(false)
+  const [galleryFilter, setGalleryFilter] = useState('All')
+  const [lightboxPhoto, setLightboxPhoto] = useState<{
+    url: string
+    title: string
+    caption: string
+    braiderId?: string
+  } | null>(null)
+  const [videoPaused, setVideoPaused] = useState(false)
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null)
 
   useEffect(() => {
     const onPopState = () => setIsAdminRoute(isAdminLocation())
@@ -311,20 +322,88 @@ export default function App() {
         </div>
 
         <div className="relative mx-auto mt-10 flex min-h-[370px] max-w-6xl items-center justify-center overflow-hidden rounded-[1.75rem] bg-[radial-gradient(circle_at_50%_40%,#fffaf2_0%,#ead9c4_48%,#c88d72_100%)] px-5 sm:mt-16 sm:min-h-[520px] sm:rounded-[2.5rem] sm:px-6 md:min-h-[650px]">
-          <div className="absolute top-[-22%] left-1/2 h-[420px] w-[420px] -translate-x-1/2 rounded-full bg-white/40 blur-3xl sm:h-[540px] sm:w-[540px]" />
-          <div className="relative flex min-h-[295px] w-full max-w-[320px] flex-col items-center justify-center rounded-[2rem] border border-white/60 bg-white/55 px-6 py-6 shadow-[0_30px_90px_rgba(57,35,25,0.18)] backdrop-blur-xl sm:min-h-[430px] sm:max-w-[390px] sm:rounded-[2.75rem] sm:px-8">
-            <img
-              src="/nk-mark.png"
-              alt="NK HAIR SALON illustrated profile"
-              className="h-40 w-auto object-contain sm:h-56 md:h-64"
-            />
-            <p className="mt-5 font-serif text-5xl font-medium tracking-[-0.07em] sm:mt-7 sm:text-7xl">
-              NK
-            </p>
-            <p className="mt-1.5 text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-black/55 sm:mt-2 sm:text-[0.65rem]">
-              hair salon
-            </p>
-          </div>
+          {salonState.heroVideo?.enabled && salonState.heroVideo.url ? (
+            <>
+              <video
+                ref={heroVideoRef}
+                src={salonState.heroVideo.url}
+                poster={salonState.heroVideo.posterUrl}
+                autoPlay
+                muted
+                loop
+                playsInline
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-black/20" />
+              <button
+                type="button"
+                onClick={() => {
+                  const vid = heroVideoRef.current
+                  if (!vid) return
+                  if (vid.paused) {
+                    vid.play().catch(() => null)
+                    setVideoPaused(false)
+                  } else {
+                    vid.pause()
+                    setVideoPaused(true)
+                  }
+                }}
+                aria-label={videoPaused ? 'Play background video' : 'Pause background video'}
+                className="absolute top-4 right-4 z-20 rounded-full border border-white/30 bg-black/40 px-3.5 py-1.5 text-[11px] font-medium text-white backdrop-blur-md hover:bg-black/60 sm:top-6 sm:right-6"
+              >
+                {videoPaused ? 'Play reel' : 'Pause reel'}
+              </button>
+
+              {salonState.heroVideo.overlayStyle === 'minimal' ? (
+                <div className="relative z-10 mt-auto mb-6 mr-auto flex items-center gap-3 rounded-2xl border border-white/25 bg-black/40 px-4 py-3 text-left text-white backdrop-blur-md sm:mb-8 sm:ml-4">
+                  <img
+                    src="/nk-mark.png"
+                    alt="NK HAIR SALON"
+                    className="h-10 w-auto object-contain"
+                  />
+                  <div>
+                    <p className="font-serif text-2xl font-medium tracking-[-0.04em]">
+                      {salonState.studioInfo.salonName}
+                    </p>
+                    <p className="text-[11px] text-white/75">
+                      {salonState.heroVideo.headline || 'Our craft in motion.'}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="relative z-10 flex min-h-[295px] w-full max-w-[320px] flex-col items-center justify-center rounded-[2rem] border border-white/50 bg-white/65 px-6 py-6 shadow-[0_30px_90px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:min-h-[430px] sm:max-w-[390px] sm:rounded-[2.75rem] sm:px-8">
+                  <img
+                    src="/nk-mark.png"
+                    alt="NK HAIR SALON illustrated profile"
+                    className="h-40 w-auto object-contain sm:h-56 md:h-64"
+                  />
+                  <p className="mt-5 font-serif text-5xl font-medium tracking-[-0.07em] sm:mt-7 sm:text-7xl">
+                    NK
+                  </p>
+                  <p className="mt-1.5 text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-black/65 sm:mt-2 sm:text-[0.65rem]">
+                    hair salon
+                  </p>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="absolute top-[-22%] left-1/2 h-[420px] w-[420px] -translate-x-1/2 rounded-full bg-white/40 blur-3xl sm:h-[540px] sm:w-[540px]" />
+              <div className="relative flex min-h-[295px] w-full max-w-[320px] flex-col items-center justify-center rounded-[2rem] border border-white/60 bg-white/55 px-6 py-6 shadow-[0_30px_90px_rgba(57,35,25,0.18)] backdrop-blur-xl sm:min-h-[430px] sm:max-w-[390px] sm:rounded-[2.75rem] sm:px-8">
+                <img
+                  src="/nk-mark.png"
+                  alt="NK HAIR SALON illustrated profile"
+                  className="h-40 w-auto object-contain sm:h-56 md:h-64"
+                />
+                <p className="mt-5 font-serif text-5xl font-medium tracking-[-0.07em] sm:mt-7 sm:text-7xl">
+                  NK
+                </p>
+                <p className="mt-1.5 text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-black/55 sm:mt-2 sm:text-[0.65rem]">
+                  hair salon
+                </p>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
@@ -483,12 +562,18 @@ export default function App() {
                     className="block w-full text-left"
                   >
                     <div
-                      className={`flex h-56 items-end justify-center overflow-hidden px-6 pt-6 sm:h-72 sm:pt-8 ${braider.backdropClass}`}
+                      className={`flex h-56 items-end justify-center overflow-hidden sm:h-72 ${
+                        braider.photoUrl ? '' : 'px-6 pt-6 sm:pt-8'
+                      } ${braider.backdropClass}`}
                     >
                       <img
                         src={braider.photoUrl || '/nk-mark.png'}
                         alt={`${braider.name} — ${braider.role}`}
-                        className="h-44 w-auto object-contain transition-transform duration-300 hover:scale-[1.03] sm:h-56"
+                        className={
+                          braider.photoUrl
+                            ? 'h-full w-full object-cover transition-transform duration-300 hover:scale-[1.03]'
+                            : 'h-44 w-auto object-contain transition-transform duration-300 hover:scale-[1.03] sm:h-56'
+                        }
                       />
                     </div>
                     <div className="p-5 sm:p-7">
@@ -513,12 +598,18 @@ export default function App() {
           {activeBraider && (
             <article className="mt-8 grid overflow-hidden rounded-[1.75rem] border border-black/[0.08] bg-white shadow-[0_24px_70px_rgba(29,29,31,0.06)] sm:mt-10 sm:rounded-[2.25rem] md:grid-cols-12">
               <div
-                className={`flex min-h-[240px] items-end justify-center px-6 pt-8 sm:min-h-[320px] sm:px-8 sm:pt-10 md:col-span-5 ${activeBraider.backdropClass}`}
+                className={`flex min-h-[240px] items-end justify-center overflow-hidden sm:min-h-[320px] md:col-span-5 ${
+                  activeBraider.photoUrl ? '' : 'px-6 pt-8 sm:px-8 sm:pt-10'
+                } ${activeBraider.backdropClass}`}
               >
                 <img
                   src={activeBraider.photoUrl || '/nk-mark.png'}
                   alt={activeBraider.name}
-                  className="h-52 w-auto object-contain sm:h-72"
+                  className={
+                    activeBraider.photoUrl
+                      ? 'h-72 w-full object-cover md:h-full'
+                      : 'h-52 w-auto object-contain sm:h-72'
+                  }
                 />
               </div>
 
@@ -582,7 +673,45 @@ export default function App() {
                     >
                       Jump to live times <span aria-hidden="true">›</span>
                     </a>
+                    <button
+                      type="button"
+                      onClick={() => setPortalOpen(true)}
+                      className="ml-auto text-xs font-medium text-black/50 hover:text-black hover:underline"
+                    >
+                      Post work (Stylists)
+                    </button>
                   </div>
+
+                  {(activeBraider.portfolio?.length ?? 0) > 0 && (
+                    <div className="mt-7 border-t border-black/[0.06] pt-5">
+                      <p className="text-xs font-semibold text-black/65">
+                        Recent work by {activeBraider.name.split(' ')[0]}
+                      </p>
+                      <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                        {activeBraider.portfolio?.map((photo) => (
+                          <button
+                            key={photo.id}
+                            type="button"
+                            onClick={() =>
+                              setLightboxPhoto({
+                                url: photo.url,
+                                title: `${photo.serviceTag} · ${activeBraider.name}`,
+                                caption: photo.caption,
+                                braiderId: activeBraider.id,
+                              })
+                            }
+                            className="group overflow-hidden rounded-xl bg-[#f5f5f7]"
+                          >
+                            <img
+                              src={photo.url}
+                              alt={photo.caption}
+                              className="h-20 w-full object-cover transition-transform duration-300 group-hover:scale-105 sm:h-24"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </article>
@@ -682,6 +811,69 @@ export default function App() {
           </div>
         </div>
       </section>
+
+      {(salonState.gallery?.length ?? 0) > 0 && (
+        <section id="gallery" className="border-t border-black/[0.06] bg-white px-5 py-16 sm:py-24 md:py-28">
+          <div className="mx-auto max-w-6xl">
+            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+              <div>
+                <p className="text-sm font-semibold text-[#9a533e]">Our work</p>
+                <h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:mt-3 sm:text-4xl md:text-5xl">
+                  Crafted in the chair.
+                </h2>
+              </div>
+              <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                {['All', ...new Set(salonState.gallery.map((g) => g.category))].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setGalleryFilter(cat)}
+                    className={`whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+                      galleryFilter === cat
+                        ? 'bg-black text-white'
+                        : 'bg-[#f5f5f7] text-black/70 hover:text-black'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {salonState.gallery
+                .filter((g) => galleryFilter === 'All' || g.category === galleryFilter)
+                .map((photo) => (
+                  <button
+                    key={photo.id}
+                    type="button"
+                    onClick={() =>
+                      setLightboxPhoto({
+                        url: photo.url,
+                        title: photo.title,
+                        caption: photo.caption,
+                      })
+                    }
+                    className="group overflow-hidden rounded-[1.75rem] border border-black/[0.08] bg-white text-left transition-all hover:shadow-lg"
+                  >
+                    <div className="overflow-hidden bg-[#f5f5f7]">
+                      <img
+                        src={photo.url}
+                        alt={photo.title}
+                        className="h-64 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    </div>
+                    <div className="p-5">
+                      <p className="text-[11px] font-semibold text-[#9a533e]">{photo.category}</p>
+                      <h3 className="mt-1 text-lg font-semibold">{photo.title}</h3>
+                      <p className="mt-1 text-xs text-black/55">{photo.caption}</p>
+                    </div>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {(salonState.holidayTheme.enabled || activeDiscounts.length > 0 || activeUpdates.length > 0) && (
         <section id="updates" className="bg-[#f5f5f7] px-5 py-16 sm:py-24 md:py-28">
@@ -857,6 +1049,13 @@ export default function App() {
             </a>
             <button
               type="button"
+              onClick={() => setPortalOpen(true)}
+              className="hover:text-black"
+            >
+              Stylist Portal
+            </button>
+            <button
+              type="button"
               onClick={() => navigateTo('/admin')}
               className="font-medium text-[#9a533e] hover:underline"
             >
@@ -886,6 +1085,64 @@ export default function App() {
         }
         onClose={() => setBookingOpen(false)}
       />
+
+      <BraiderPortalModal
+        open={portalOpen}
+        braiders={salonState.braiders}
+        services={salonState.services}
+        initialBraiderId={activeBraider?.id ?? salonState.braiders[0]?.id ?? ''}
+        onStateUpdated={(next) => setSalonState(next)}
+        onClose={() => setPortalOpen(false)}
+      />
+
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-lg overflow-hidden rounded-[2rem] bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={lightboxPhoto.url}
+              alt={lightboxPhoto.title}
+              className="max-h-[60dvh] w-full object-cover"
+            />
+            <div className="p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold">{lightboxPhoto.title}</h3>
+                  <p className="mt-1 text-xs text-black/60">{lightboxPhoto.caption}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxPhoto(null)}
+                  aria-label="Close image preview"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/10 text-xs"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="mt-5 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const bId = lightboxPhoto.braiderId
+                    setLightboxPhoto(null)
+                    openBooking(bId ? { braiderId: bId } : undefined)
+                  }}
+                  className="rounded-full bg-black px-5 py-2.5 text-xs font-medium text-white"
+                >
+                  Book a similar look
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

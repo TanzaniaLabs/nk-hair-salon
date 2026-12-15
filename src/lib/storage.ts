@@ -2,6 +2,7 @@ import {
   DEFAULT_SALON_STATE,
   type BookingRecord,
   type BookingStatus,
+  type BraiderPhoto,
   type DiscountOffer,
   type SalonState,
 } from '@/data/salon'
@@ -10,7 +11,10 @@ const LOCAL_STATE_KEY = 'nk_salon_state_v1'
 const LOCAL_BOOKINGS_KEY = 'nk_salon_bookings_v1'
 const LOCAL_ADMIN_AUTH_KEY = 'nk_salon_admin_auth_v1'
 const LOCAL_ADMIN_PASS_KEY = 'nk_salon_admin_pass_v1'
+const LOCAL_BRAIDER_AUTH_KEY = 'nk_salon_braider_auth_v1'
+const LOCAL_BRAIDER_PIN_KEY = 'nk_salon_braider_pin_v1'
 const DEFAULT_PASSCODE = 'NKSalon2026!'
+const DEFAULT_BRAIDER_PIN = 'NKTeam2026!'
 
 export function calcDiscountedPrice(basePrice: number, offer?: DiscountOffer | null): number {
   if (!offer || !offer.active) return basePrice
@@ -52,6 +56,11 @@ function readLocalState(): SalonState {
         ...DEFAULT_SALON_STATE.holidayTheme,
         ...(parsed.holidayTheme ?? {}),
       },
+      heroVideo: {
+        ...DEFAULT_SALON_STATE.heroVideo,
+        ...(parsed.heroVideo ?? {}),
+      },
+      gallery: Array.isArray(parsed.gallery) ? parsed.gallery : DEFAULT_SALON_STATE.gallery,
     }
   } catch {
     return structuredClone(DEFAULT_SALON_STATE)
@@ -292,4 +301,227 @@ export async function changeAdminPassword(
     throw new Error('Invalid current passcode')
   }
   localStorage.setItem(LOCAL_ADMIN_PASS_KEY, newPasscode)
+}
+
+export async function changeBraiderPin(newPin: string): Promise<void> {
+  const apiRes = await tryApi<{ updated: boolean }>('/api/admin/braider-pin', {
+    method: 'POST',
+    body: JSON.stringify({ newPin }),
+  }).catch((err) => {
+    if (err instanceof Error && err.message.includes('Unauthorized')) throw err
+    return null
+  })
+  if (apiRes?.updated) return
+  localStorage.setItem(LOCAL_BRAIDER_PIN_KEY, newPin)
+}
+
+export async function compressImageFile(file: File, maxDim = 1400): Promise<File> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') {
+    return file
+  }
+  const bitmapUrl = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = reject
+      el.src = bitmapUrl
+    })
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
+    const width = Math.max(1, Math.round(img.width * scale))
+    const height = Math.max(1, Math.round(img.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+    ctx.drawImage(img, 0, 0, width, height)
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.85),
+    )
+    if (!blob) return file
+    return new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' })
+  } finally {
+    URL.revokeObjectURL(bitmapUrl)
+  }
+}
+
+export async function readVideoDuration(file: File): Promise<number> {
+  const url = URL.createObjectURL(file)
+  try {
+    return await new Promise<number>((resolve) => {
+      const video = document.createElement('video')
+      video.preload = 'metadata'
+      video.onloadedmetadata = () => {
+        resolve(Number.isFinite(video.duration) ? Math.round(video.duration) : 0)
+      }
+      video.onerror = () => resolve(0)
+      video.src = url
+    })
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+}
+
+export async function uploadMediaFile(
+  file: File,
+): Promise<{ id: string; url: string; contentType: string; size: number }> {
+  const prepared = file.type.startsWith('image/') ? await compressImageFile(file) : file
+  if (prepared.size > 24 * 1024 * 1024) {
+    throw new Error('File is over 24 MB. Please trim or compress it before uploading.')
+  }
+
+  const form = new FormData()
+  form.append('file', prepared, prepared.name)
+
+  try {
+    const res = await fetch('/api/media/upload', {
+      method: 'POST',
+      credentials: 'include',
+      body: form,
+    })
+    const contentType = res.headers.get('content-type') ?? ''
+    if (contentType.includes('application/json')) {
+      const data = (await res.json()) as {
+        id?: string
+        url?: string
+        contentType?: string
+        size?: number
+        error?: string
+      }
+      if (!res.ok) {
+        throw new Error(data.error || `Upload failed (${res.status})`)
+      }
+      if (data.url && data.id) {
+        return {
+          id: data.id,
+          url: data.url,
+          contentType: data.contentType || prepared.type,
+          size: data.size || prepared.size,
+        }
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && !err.message.includes('Failed to fetch')) {
+      throw err
+    }
+  }
+
+  // Offline local Vite fallback
+  const localUrl = prepared.type.startsWith('video/')
+    ? URL.createObjectURL(prepared)
+    : await fileToDataUrl(prepared)
+  return {
+    id: `local_${Date.now()}`,
+    url: localUrl,
+    contentType: prepared.type,
+    size: prepared.size,
+  }
+}
+
+export async function deleteMediaFile(mediaId?: string): Promise<void> {
+  if (!mediaId || mediaId.startsWith('local_')) return
+  await fetch(`/api/media/${encodeURIComponent(mediaId)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  }).catch(() => null)
+}
+
+export async function braiderLogin(braiderId: string, pin: string): Promise<boolean> {
+  const apiRes = await tryApi<{ authenticated: boolean }>('/api/braider/login', {
+    method: 'POST',
+    body: JSON.stringify({ braiderId, pin }),
+  }).catch((err) => {
+    if (err instanceof Error && err.message.toLowerCase().includes('invalid')) throw err
+    return null
+  })
+  if (apiRes?.authenticated) return true
+
+  const savedPin = localStorage.getItem(LOCAL_BRAIDER_PIN_KEY) || DEFAULT_BRAIDER_PIN
+  const savedAdmin = localStorage.getItem(LOCAL_ADMIN_PASS_KEY) || DEFAULT_PASSCODE
+  if (pin === savedPin || pin === savedAdmin) {
+    localStorage.setItem(LOCAL_BRAIDER_AUTH_KEY, braiderId)
+    return true
+  }
+  throw new Error('Invalid stylist PIN')
+}
+
+export async function getBraiderSession(): Promise<{ authenticated: boolean; braiderId: string | null }> {
+  const apiRes = await tryApi<{ authenticated: boolean; braiderId: string | null }>(
+    '/api/braider/session',
+  ).catch(() => null)
+  if (apiRes) return apiRes
+  const localId = localStorage.getItem(LOCAL_BRAIDER_AUTH_KEY)
+  return { authenticated: Boolean(localId), braiderId: localId }
+}
+
+export async function braiderLogout(): Promise<void> {
+  await tryApi('/api/braider/logout', { method: 'POST' }).catch(() => null)
+  localStorage.removeItem(LOCAL_BRAIDER_AUTH_KEY)
+}
+
+export async function addBraiderPortfolioPhoto(
+  braiderId: string,
+  photo: BraiderPhoto,
+): Promise<SalonState> {
+  const apiRes = await tryApi<{ state: SalonState }>('/api/braider/portfolio', {
+    method: 'POST',
+    body: JSON.stringify({ braiderId, photo }),
+  }).catch((err) => {
+    if (err instanceof Error && (err.message.includes('Unauthorized') || err.message.includes('initialized'))) {
+      throw err
+    }
+    return null
+  })
+  if (apiRes?.state) {
+    writeLocalState(apiRes.state)
+    return apiRes.state
+  }
+
+  const state = readLocalState()
+  const nextState: SalonState = {
+    ...state,
+    braiders: state.braiders.map((b) =>
+      b.id === braiderId ? { ...b, portfolio: [photo, ...(b.portfolio ?? [])] } : b,
+    ),
+  }
+  writeLocalState(nextState)
+  return nextState
+}
+
+export async function deleteBraiderPortfolioPhoto(
+  braiderId: string,
+  photoId: string,
+  mediaId?: string,
+): Promise<SalonState> {
+  await deleteMediaFile(mediaId)
+  const apiRes = await tryApi<{ state: SalonState }>('/api/braider/portfolio', {
+    method: 'DELETE',
+    body: JSON.stringify({ braiderId, photoId }),
+  }).catch(() => null)
+  if (apiRes?.state) {
+    writeLocalState(apiRes.state)
+    return apiRes.state
+  }
+
+  const state = readLocalState()
+  const nextState: SalonState = {
+    ...state,
+    braiders: state.braiders.map((b) =>
+      b.id === braiderId
+        ? { ...b, portfolio: (b.portfolio ?? []).filter((p) => p.id !== photoId) }
+        : b,
+    ),
+  }
+  writeLocalState(nextState)
+  return nextState
 }
