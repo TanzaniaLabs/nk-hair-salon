@@ -36,32 +36,42 @@ export function formatSocialUrl(platform: 'instagram' | 'tiktok' | 'facebook' | 
   return `https://youtube.com/@${handle}`
 }
 
+function normalizeSalonState(parsed: Partial<SalonState> | null | undefined): SalonState {
+  const defaults = structuredClone(DEFAULT_SALON_STATE)
+  if (!parsed || typeof parsed !== 'object') return defaults
+  return {
+    studioInfo: {
+      ...defaults.studioInfo,
+      ...(parsed.studioInfo ?? {}),
+    },
+    socials: {
+      ...defaults.socials,
+      ...(parsed.socials ?? {}),
+    },
+    holidayTheme: {
+      ...defaults.holidayTheme,
+      ...(parsed.holidayTheme ?? {}),
+    },
+    heroVideo: {
+      ...defaults.heroVideo,
+      ...(parsed.heroVideo ?? {}),
+    },
+    gallery: Array.isArray(parsed.gallery) ? parsed.gallery : defaults.gallery,
+    discounts: Array.isArray(parsed.discounts) ? parsed.discounts : defaults.discounts,
+    updates: Array.isArray(parsed.updates) ? parsed.updates : defaults.updates,
+    services: Array.isArray(parsed.services) ? parsed.services : defaults.services,
+    braiders: Array.isArray(parsed.braiders) ? parsed.braiders : defaults.braiders,
+    bookedSlotIds: Array.isArray(parsed.bookedSlotIds)
+      ? parsed.bookedSlotIds
+      : defaults.bookedSlotIds,
+  }
+}
+
 function readLocalState(): SalonState {
   try {
     const raw = localStorage.getItem(LOCAL_STATE_KEY)
     if (!raw) return structuredClone(DEFAULT_SALON_STATE)
-    const parsed = JSON.parse(raw) as Partial<SalonState>
-    return {
-      ...structuredClone(DEFAULT_SALON_STATE),
-      ...parsed,
-      studioInfo: {
-        ...DEFAULT_SALON_STATE.studioInfo,
-        ...(parsed.studioInfo ?? {}),
-      },
-      socials: {
-        ...DEFAULT_SALON_STATE.socials,
-        ...(parsed.socials ?? {}),
-      },
-      holidayTheme: {
-        ...DEFAULT_SALON_STATE.holidayTheme,
-        ...(parsed.holidayTheme ?? {}),
-      },
-      heroVideo: {
-        ...DEFAULT_SALON_STATE.heroVideo,
-        ...(parsed.heroVideo ?? {}),
-      },
-      gallery: Array.isArray(parsed.gallery) ? parsed.gallery : DEFAULT_SALON_STATE.gallery,
-    }
+    return normalizeSalonState(JSON.parse(raw) as Partial<SalonState>)
   } catch {
     return structuredClone(DEFAULT_SALON_STATE)
   }
@@ -110,10 +120,11 @@ async function tryApi<T>(input: RequestInfo | URL, init?: RequestInit): Promise<
 }
 
 export async function fetchPublicSalon(): Promise<SalonState> {
-  const apiRes = await tryApi<{ state: SalonState }>('/api/salon').catch(() => null)
+  const apiRes = await tryApi<{ state: Partial<SalonState> | null }>('/api/salon').catch(() => null)
   if (apiRes?.state) {
-    writeLocalState(apiRes.state)
-    return apiRes.state
+    const normalized = normalizeSalonState(apiRes.state)
+    writeLocalState(normalized)
+    return normalized
   }
   return readLocalState()
 }
@@ -201,10 +212,10 @@ export async function fetchAdminDashboard(): Promise<{
         }
       }
       if (res.ok) {
-        const data = (await res.json()) as { state: SalonState | null; bookings: BookingRecord[] }
+        const data = (await res.json()) as { state: Partial<SalonState> | null; bookings: BookingRecord[] }
         return {
           authenticated: true,
-          state: data.state ?? readLocalState(),
+          state: data.state ? normalizeSalonState(data.state) : readLocalState(),
           bookings: data.bookings ?? [],
         }
       }
