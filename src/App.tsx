@@ -1,13 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { AdminDashboard } from '@/components/AdminDashboard'
 import { BookingModal } from '@/components/BookingModal'
 import {
-  BRAIDERS,
-  SALON_EMAIL,
-  SALON_NAME,
-  SERVICES,
+  DEFAULT_SALON_STATE,
   STUDIO_PILLARS,
+  type SalonState,
   type ServiceItem,
 } from '@/data/salon'
+import { calcDiscountedPrice, fetchPublicSalon, formatSocialUrl } from '@/lib/storage'
 
 function getServiceCardStyle(tone: ServiceItem['tone'], isSelected: boolean) {
   const ring = isSelected ? ' ring-2 ring-[#9a533e] ring-offset-2 ring-offset-[#f5f5f7]' : ''
@@ -20,25 +20,86 @@ function getServiceCardStyle(tone: ServiceItem['tone'], isSelected: boolean) {
   return `bg-[#ead9c4] text-[#1d1d1f]${ring}`
 }
 
-export default function App() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [selectedServiceId, setSelectedServiceId] = useState<string>(SERVICES[0].id)
-  const [selectedBraiderId, setSelectedBraiderId] = useState<string>(BRAIDERS[1].id)
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
-  const [bookedSlotIds, setBookedSlotIds] = useState<string[]>([])
-  const [bookingOpen, setBookingOpen] = useState(false)
+function isAdminLocation() {
+  return (
+    window.location.pathname === '/admin' ||
+    window.location.pathname.startsWith('/admin/') ||
+    window.location.hash === '#admin'
+  )
+}
 
-  const activeService = SERVICES.find((item) => item.id === selectedServiceId) ?? SERVICES[0]
-  const activeBraider = BRAIDERS.find((item) => item.id === selectedBraiderId) ?? BRAIDERS[0]
+export default function App() {
+  const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => isAdminLocation())
+  const [salonState, setSalonState] = useState<SalonState>(DEFAULT_SALON_STATE)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [bannerDismissed, setBannerDismissed] = useState(false)
+  const [selectedServiceId, setSelectedServiceId] = useState<string>(
+    DEFAULT_SALON_STATE.services[0].id,
+  )
+  const [selectedBraiderId, setSelectedBraiderId] = useState<string>(
+    DEFAULT_SALON_STATE.braiders[1].id,
+  )
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
+  const [bookingOpen, setBookingOpen] = useState(false)
+  const [initialPromoCode, setInitialPromoCode] = useState('')
+
+  useEffect(() => {
+    const onPopState = () => setIsAdminRoute(isAdminLocation())
+    window.addEventListener('popstate', onPopState)
+    window.addEventListener('hashchange', onPopState)
+    return () => {
+      window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('hashchange', onPopState)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchPublicSalon().then((loaded) => {
+      setSalonState(loaded)
+    })
+  }, [])
+
+  const navigateTo = (path: '/' | '/admin') => {
+    window.history.pushState({}, '', path)
+    setIsAdminRoute(path === '/admin')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  if (isAdminRoute) {
+    return (
+      <AdminDashboard
+        onStateUpdated={(updated) => setSalonState(updated)}
+        onExitAdmin={() => navigateTo('/')}
+      />
+    )
+  }
+
+  const activeServices = salonState.services.filter((s) => s.active)
+  const activeBraiders = salonState.braiders.filter((b) => b.active)
+  const activeUpdates = salonState.updates.filter((u) => u.active)
+  const activeDiscounts = salonState.discounts.filter((d) => d.active)
+  const bannerOffer = activeDiscounts.find((d) => d.showBanner)
+  const primaryOffer = activeDiscounts[0]
+
+  const activeService =
+    activeServices.find((item) => item.id === selectedServiceId) ??
+    activeServices[0] ??
+    salonState.services[0]
+  const activeBraider =
+    activeBraiders.find((item) => item.id === selectedBraiderId) ??
+    activeBraiders[0] ??
+    salonState.braiders[0]
 
   const openBooking = (opts?: {
     serviceId?: string
     braiderId?: string
     slotId?: string | null
+    promoCode?: string
   }) => {
     if (opts?.serviceId) setSelectedServiceId(opts.serviceId)
     if (opts?.braiderId) setSelectedBraiderId(opts.braiderId)
     if (opts?.slotId !== undefined) setSelectedSlotId(opts.slotId)
+    setInitialPromoCode(opts?.promoCode ?? primaryOffer?.code ?? '')
     setMobileMenuOpen(false)
     setBookingOpen(true)
   }
@@ -50,9 +111,10 @@ export default function App() {
 
   const handleSelectServiceCard = (serviceId: string) => {
     setSelectedServiceId(serviceId)
-    const matchingBraider = BRAIDERS.find((braider) =>
-      braider.specialties.includes(
-        SERVICES.find((service) => service.id === serviceId)?.name ?? '',
+    const serviceName = salonState.services.find((s) => s.id === serviceId)?.name ?? ''
+    const matchingBraider = activeBraiders.find((braider) =>
+      braider.specialties.some(
+        (spec) => spec.toLowerCase() === serviceName.toLowerCase(),
       ),
     )
     if (matchingBraider) {
@@ -61,9 +123,14 @@ export default function App() {
     }
   }
 
-  const handleConfirmBooking = (slotId: string) => {
-    setBookedSlotIds((prev) => (prev.includes(slotId) ? prev : [...prev, slotId]))
-  }
+  const socialItems = (
+    [
+      { key: 'instagram', label: 'Instagram', handle: salonState.socials.instagram },
+      { key: 'tiktok', label: 'TikTok', handle: salonState.socials.tiktok },
+      { key: 'facebook', label: 'Facebook', handle: salonState.socials.facebook },
+      { key: 'youtube', label: 'YouTube', handle: salonState.socials.youtube },
+    ] as const
+  ).filter((item) => item.handle.trim().length > 0)
 
   const downloadLogo = async () => {
     await document.fonts.ready
@@ -128,18 +195,57 @@ export default function App() {
     }, 'image/png')
   }
 
+  const showTopStrip =
+    !bannerDismissed && (salonState.holidayTheme.enabled || Boolean(bannerOffer))
+
   return (
     <main className="min-h-screen bg-white text-[#1d1d1f]">
+      {showTopStrip && (
+        <div
+          className={`px-4 py-2 text-center text-xs ${
+            salonState.holidayTheme.enabled
+              ? salonState.holidayTheme.bannerBg
+              : 'bg-[#17120f] text-white'
+          }`}
+        >
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            {salonState.holidayTheme.enabled && (
+              <span className="font-medium">
+                <strong className="uppercase tracking-wider">{salonState.holidayTheme.badge}:</strong>{' '}
+                {salonState.holidayTheme.headline}
+              </span>
+            )}
+            {bannerOffer && (
+              <button
+                type="button"
+                onClick={() => openBooking({ promoCode: bannerOffer.code })}
+                className="rounded-full bg-white/15 px-3 py-0.5 font-semibold underline-offset-2 hover:bg-white/25"
+              >
+                {bannerOffer.bannerText} →
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setBannerDismissed(true)}
+              aria-label="Dismiss announcement"
+              className="opacity-70 hover:opacity-100"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5">
           <a
             href="#"
             className="font-serif text-xl font-semibold tracking-[-0.04em] sm:text-2xl"
           >
-            {SALON_NAME}
+            {salonState.studioInfo.salonName}
           </a>
 
-          <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex">
+          <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
             <a href="#experience" className="text-xs text-black/70 transition-colors hover:text-black">
               Experience
             </a>
@@ -151,6 +257,9 @@ export default function App() {
             </a>
             <a href="#calendar" className="text-xs text-black/70 transition-colors hover:text-black">
               Calendar
+            </a>
+            <a href="#updates" className="text-xs text-black/70 transition-colors hover:text-black">
+              Updates
             </a>
           </nav>
 
@@ -193,41 +302,37 @@ export default function App() {
             className="border-t border-black/[0.06] bg-white/95 px-5 py-4 md:hidden"
           >
             <div className="flex flex-col gap-3 text-sm text-black/75">
-              <a
-                href="#experience"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1 hover:text-black"
-              >
+              <a href="#experience" onClick={() => setMobileMenuOpen(false)} className="py-1">
                 Experience
               </a>
-              <a
-                href="#services"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1 hover:text-black"
-              >
+              <a href="#services" onClick={() => setMobileMenuOpen(false)} className="py-1">
                 Services
               </a>
-              <a
-                href="#braiders"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1 hover:text-black"
-              >
+              <a href="#braiders" onClick={() => setMobileMenuOpen(false)} className="py-1">
                 Braiders
               </a>
-              <a
-                href="#calendar"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1 hover:text-black"
-              >
+              <a href="#calendar" onClick={() => setMobileMenuOpen(false)} className="py-1">
                 Calendar
               </a>
+              <a href="#updates" onClick={() => setMobileMenuOpen(false)} className="py-1">
+                Updates & Offers
+              </a>
+              <button
+                type="button"
+                onClick={() => navigateTo('/admin')}
+                className="py-1 text-left font-medium text-[#9a533e]"
+              >
+                Studio Admin
+              </button>
             </div>
           </nav>
         )}
       </header>
 
-      <section className="overflow-hidden px-5 pt-24 text-center md:pt-32">
-        <p className="text-sm font-semibold tracking-wide text-[#9a533e]">{SALON_NAME}</p>
+      <section className="overflow-hidden px-5 pt-20 text-center md:pt-28">
+        <p className="text-sm font-semibold tracking-wide text-[#9a533e]">
+          {salonState.studioInfo.heroEyebrow}
+        </p>
         <h1 className="mx-auto mt-5 max-w-5xl text-[clamp(3.6rem,9vw,7.8rem)] font-semibold leading-[0.94] tracking-[-0.05em]">
           Beautiful hair.
           <span className="block text-black/35">Completely you.</span>
@@ -285,15 +390,32 @@ export default function App() {
                 Care, considered.
               </h2>
             </div>
-            <p className="max-w-md text-sm leading-6 text-black/55 md:text-base">
-              Select a service below to pair it with your preferred artist and open time slot.
-            </p>
+            <div className="max-w-md space-y-2">
+              <p className="text-sm leading-6 text-black/55 md:text-base">
+                Select a service below to pair it with your preferred artist and open time slot.
+              </p>
+              {primaryOffer && (
+                <p className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1 text-xs font-medium text-[#1b6f3d] shadow-xs">
+                  <span>
+                    {primaryOffer.title}: code <strong>{primaryOffer.code}</strong> (
+                    {primaryOffer.type === 'percent'
+                      ? `${primaryOffer.amount}% off`
+                      : `$${primaryOffer.amount} off`}
+                    )
+                  </span>
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICES.map((service) => {
-              const isSelected = service.id === selectedServiceId
+            {activeServices.map((service) => {
+              const isSelected = service.id === activeService?.id
               const isDark = service.tone === 'dark'
+              const promoPrice = primaryOffer
+                ? calcDiscountedPrice(service.priceFrom, primaryOffer)
+                : service.priceFrom
+
               return (
                 <article
                   key={service.id}
@@ -338,6 +460,15 @@ export default function App() {
                       }`}
                     >
                       {service.durationMin} min · from ${service.priceFrom}
+                      {primaryOffer && promoPrice < service.priceFrom && (
+                        <span
+                          className={`ml-1.5 font-semibold ${
+                            isDark ? 'text-[#89e0aa]' : 'text-[#1b6f3d]'
+                          }`}
+                        >
+                          (${promoPrice} w/ {primaryOffer.code})
+                        </span>
+                      )}
                     </p>
                     <button
                       type="button"
@@ -376,8 +507,8 @@ export default function App() {
           </div>
 
           <div className="grid gap-6 md:grid-cols-3">
-            {BRAIDERS.map((braider) => {
-              const isSelected = braider.id === selectedBraiderId
+            {activeBraiders.map((braider) => {
+              const isSelected = braider.id === activeBraider?.id
               return (
                 <article
                   key={braider.id}
@@ -396,7 +527,7 @@ export default function App() {
                       className={`flex h-72 items-end justify-center overflow-hidden px-6 pt-8 ${braider.backdropClass}`}
                     >
                       <img
-                        src="/nk-mark.png"
+                        src={braider.photoUrl || '/nk-mark.png'}
                         alt={`${braider.name} — ${braider.role}`}
                         className="h-56 w-auto object-contain transition-transform duration-300 hover:scale-[1.03]"
                       />
@@ -420,81 +551,83 @@ export default function App() {
             })}
           </div>
 
-          <article className="mt-10 grid overflow-hidden rounded-[2.25rem] border border-black/[0.08] bg-white shadow-[0_24px_70px_rgba(29,29,31,0.06)] md:grid-cols-12">
-            <div
-              className={`flex min-h-[320px] items-end justify-center px-8 pt-10 md:col-span-5 ${activeBraider.backdropClass}`}
-            >
-              <img
-                src="/nk-mark.png"
-                alt={activeBraider.name}
-                className="h-72 w-auto object-contain"
-              />
-            </div>
+          {activeBraider && (
+            <article className="mt-10 grid overflow-hidden rounded-[2.25rem] border border-black/[0.08] bg-white shadow-[0_24px_70px_rgba(29,29,31,0.06)] md:grid-cols-12">
+              <div
+                className={`flex min-h-[320px] items-end justify-center px-8 pt-10 md:col-span-5 ${activeBraider.backdropClass}`}
+              >
+                <img
+                  src={activeBraider.photoUrl || '/nk-mark.png'}
+                  alt={activeBraider.name}
+                  className="h-72 w-auto object-contain"
+                />
+              </div>
 
-            <div className="flex flex-col justify-between p-8 md:col-span-7 md:p-12">
-              <div>
-                <p className="text-sm font-semibold text-[#9a533e]">{activeBraider.role}</p>
-                <h3 className="mt-2 text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
-                  {activeBraider.name}
-                </h3>
-                <p className="mt-4 max-w-xl text-base leading-7 text-black/60">
-                  {activeBraider.fullBio}
-                </p>
+              <div className="flex flex-col justify-between p-8 md:col-span-7 md:p-12">
+                <div>
+                  <p className="text-sm font-semibold text-[#9a533e]">{activeBraider.role}</p>
+                  <h3 className="mt-2 text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
+                    {activeBraider.name}
+                  </h3>
+                  <p className="mt-4 max-w-xl text-base leading-7 text-black/60">
+                    {activeBraider.fullBio}
+                  </p>
 
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {activeBraider.specialties.map((specialty) => (
-                    <span
-                      key={specialty}
-                      className="rounded-full bg-[#f5f5f7] px-3.5 py-1.5 text-xs font-medium text-black/80"
+                  <div className="mt-6 flex flex-wrap gap-2">
+                    {activeBraider.specialties.map((specialty) => (
+                      <span
+                        key={specialty}
+                        className="rounded-full bg-[#f5f5f7] px-3.5 py-1.5 text-xs font-medium text-black/80"
+                      >
+                        {specialty}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-8 border-t border-black/[0.08] pt-6">
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-xs">
+                    <div>
+                      <dt className="text-black/45">Phone</dt>
+                      <dd className="mt-1 font-medium text-black">{activeBraider.phone}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-black/45">Email</dt>
+                      <dd className="mt-1 font-medium text-black">
+                        <a href={`mailto:${activeBraider.email}`} className="hover:underline">
+                          {activeBraider.email}
+                        </a>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-black/45">Social</dt>
+                      <dd className="mt-1 font-medium text-black">{activeBraider.social}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-black/45">Salon</dt>
+                      <dd className="mt-1 font-medium text-black">{activeBraider.studio}</dd>
+                    </div>
+                  </dl>
+
+                  <div className="mt-7 flex flex-wrap items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={() => openBooking({ braiderId: activeBraider.id })}
+                      className="rounded-full bg-black px-6 py-2.5 text-xs font-medium text-white transition-transform hover:scale-[1.03]"
                     >
-                      {specialty}
-                    </span>
-                  ))}
+                      Book with {activeBraider.name.split(' ')[0]}
+                    </button>
+                    <a
+                      href="#calendar"
+                      className="text-xs font-medium text-[#8b4b38] hover:underline"
+                    >
+                      Jump to live times <span aria-hidden="true">›</span>
+                    </a>
+                  </div>
                 </div>
               </div>
-
-              <div className="mt-8 border-t border-black/[0.08] pt-6">
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-xs">
-                  <div>
-                    <dt className="text-black/45">Phone</dt>
-                    <dd className="mt-1 font-medium text-black">{activeBraider.phone}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-black/45">Email</dt>
-                    <dd className="mt-1 font-medium text-black">
-                      <a href={`mailto:${activeBraider.email}`} className="hover:underline">
-                        {activeBraider.email}
-                      </a>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-black/45">Social</dt>
-                    <dd className="mt-1 font-medium text-black">{activeBraider.social}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-black/45">Salon</dt>
-                    <dd className="mt-1 font-medium text-black">{activeBraider.studio}</dd>
-                  </div>
-                </dl>
-
-                <div className="mt-7 flex flex-wrap items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => openBooking({ braiderId: activeBraider.id })}
-                    className="rounded-full bg-black px-6 py-2.5 text-xs font-medium text-white transition-transform hover:scale-[1.03]"
-                  >
-                    Book with {activeBraider.name.split(' ')[0]}
-                  </button>
-                  <a
-                    href="#calendar"
-                    className="text-xs font-medium text-[#8b4b38] hover:underline"
-                  >
-                    Jump to live times <span aria-hidden="true">›</span>
-                  </a>
-                </div>
-              </div>
-            </div>
-          </article>
+            </article>
+          )}
         </div>
       </section>
 
@@ -506,16 +639,18 @@ export default function App() {
               <h2 className="mt-2 text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
                 Choose an available time.
               </h2>
-              <p className="mt-3 text-sm text-black/55">
-                Selected service:{' '}
-                <span className="font-medium text-black">{activeService.name}</span> (
-                {activeService.durationMin} min · from ${activeService.priceFrom})
-              </p>
+              {activeService && (
+                <p className="mt-3 text-sm text-black/55">
+                  Selected service:{' '}
+                  <span className="font-medium text-black">{activeService.name}</span> (
+                  {activeService.durationMin} min · from ${activeService.priceFrom})
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Select artist calendar">
-              {BRAIDERS.map((braider) => {
-                const isSelected = braider.id === activeBraider.id
+              {activeBraiders.map((braider) => {
+                const isSelected = braider.id === activeBraider?.id
                 return (
                   <button
                     key={braider.id}
@@ -537,8 +672,8 @@ export default function App() {
           </div>
 
           <div className="mt-10 grid gap-4 md:grid-cols-2">
-            {activeBraider.slots.map((slot) => {
-              const isBookedNow = bookedSlotIds.includes(slot.id)
+            {(activeBraider?.slots ?? []).map((slot) => {
+              const isBookedNow = salonState.bookedSlotIds.includes(slot.id)
               const isAvailable = slot.available && !isBookedNow
               const isSelected = selectedSlotId === slot.id
 
@@ -553,7 +688,7 @@ export default function App() {
                     <p className="mt-1 text-lg font-semibold">{slot.timeLabel}</p>
                     <p className="mt-3 inline-flex items-center gap-2 text-xs font-medium">
                       <span className="h-2 w-2 rounded-full bg-black/25" aria-hidden="true" />
-                      {isBookedNow ? 'Reserved by you' : 'Busy'}
+                      {isBookedNow ? 'Reserved' : 'Busy'}
                     </p>
                   </div>
                 )
@@ -589,9 +724,85 @@ export default function App() {
         </div>
       </section>
 
+      {(salonState.holidayTheme.enabled || activeDiscounts.length > 0 || activeUpdates.length > 0) && (
+        <section id="updates" className="bg-[#f5f5f7] px-5 py-24 md:py-28">
+          <div className="mx-auto max-w-6xl space-y-10">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <div>
+                <p className="text-sm font-semibold text-[#9a533e]">Studio updates & offers</p>
+                <h2 className="mt-3 text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
+                  Fresh from the salon.
+                </h2>
+              </div>
+              <p className="max-w-md text-sm leading-6 text-black/55">
+                Seasonal wishes, opening specials, and studio announcements curated for our
+                guests.
+              </p>
+            </div>
+
+            {salonState.holidayTheme.enabled && (
+              <div className={`rounded-[2rem] p-8 md:p-10 ${salonState.holidayTheme.bannerBg}`}>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] opacity-80">
+                  {salonState.holidayTheme.badge}
+                </p>
+                <h3 className="mt-3 text-3xl font-semibold tracking-[-0.03em] md:text-4xl">
+                  {salonState.holidayTheme.headline}
+                </h3>
+                <p className="mt-3 max-w-2xl text-sm leading-6 opacity-85">
+                  {salonState.holidayTheme.message}
+                </p>
+              </div>
+            )}
+
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {activeDiscounts.map((offer) => (
+                <article
+                  key={offer.id}
+                  className="flex flex-col justify-between rounded-[2rem] bg-[#17120f] p-8 text-white"
+                >
+                  <div>
+                    <span className="inline-block rounded-full bg-[#ead9c4] px-3 py-1 text-[11px] font-semibold text-[#7f4434]">
+                      Promo · {offer.code}
+                    </span>
+                    <h3 className="mt-5 text-2xl font-semibold">{offer.title}</h3>
+                    <p className="mt-3 text-sm leading-6 text-white/65">{offer.description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openBooking({ promoCode: offer.code })}
+                    className="mt-7 inline-flex items-center gap-1.5 text-xs font-semibold text-[#e4b89e] hover:text-white"
+                  >
+                    Apply {offer.code} & book <span aria-hidden="true">›</span>
+                  </button>
+                </article>
+              ))}
+
+              {activeUpdates.map((update) => (
+                <article
+                  key={update.id}
+                  className="flex flex-col justify-between rounded-[2rem] bg-white p-8"
+                >
+                  <div>
+                    <p className="text-xs font-semibold text-[#9a533e]">
+                      {update.tag} · {update.dateLabel}
+                    </p>
+                    <h3 className="mt-4 text-2xl font-semibold tracking-[-0.02em]">
+                      {update.title}
+                    </h3>
+                    <p className="mt-3 text-sm leading-6 text-black/60">{update.message}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       <section id="studio" className="bg-black px-5 py-28 text-center text-white md:py-36">
         <div className="mx-auto max-w-5xl">
-          <p className="text-sm font-semibold text-[#d39b7d]">The {SALON_NAME} standard</p>
+          <p className="text-sm font-semibold text-[#d39b7d]">
+            The {salonState.studioInfo.salonName} standard
+          </p>
           <h2 className="mt-5 text-[clamp(3.2rem,8vw,6.5rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
             Expertise you can feel.
           </h2>
@@ -618,8 +829,9 @@ export default function App() {
             Ready when you are.
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-lg leading-7 text-black/50">
-            Tell us what you’re imagining. We’ll help you choose the right service and artist.
+            {salonState.studioInfo.hours} · {salonState.studioInfo.address}
           </p>
+
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <button
               type="button"
@@ -629,12 +841,34 @@ export default function App() {
               Start a conversation
             </button>
             <a
-              href={`mailto:${SALON_EMAIL}`}
+              href={`mailto:${salonState.studioInfo.email}`}
               className="rounded-full border border-black/15 px-7 py-3.5 text-sm font-medium text-black transition-colors hover:border-black"
             >
-              {SALON_EMAIL}
+              {salonState.studioInfo.email}
             </a>
           </div>
+
+          {socialItems.length > 0 && (
+            <div className="mt-12">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-black/40">
+                Follow us
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                {socialItems.map((item) => (
+                  <a
+                    key={item.key}
+                    href={formatSocialUrl(item.key, item.handle)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full bg-[#f5f5f7] px-4 py-2 text-xs font-medium text-black/80 transition-colors hover:bg-black hover:text-white"
+                  >
+                    <span>{item.label}</span>
+                    <span className="opacity-65">{item.handle}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -642,9 +876,9 @@ export default function App() {
         <div className="mx-auto flex max-w-6xl flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="font-serif text-4xl font-semibold tracking-[-0.05em]">
-              {SALON_NAME}
+              {salonState.studioInfo.salonName}
             </p>
-            <p className="mt-2 text-xs text-black/45">Beauty begins with you.</p>
+            <p className="mt-2 text-xs text-black/45">{salonState.studioInfo.tagline}</p>
           </div>
           <div className="flex flex-wrap items-center gap-6 text-xs text-black/50">
             <a href="#experience" className="hover:text-black">
@@ -659,27 +893,41 @@ export default function App() {
             <a href="#calendar" className="hover:text-black">
               Calendar
             </a>
+            <a href="#updates" className="hover:text-black">
+              Updates
+            </a>
             <button type="button" onClick={downloadLogo} className="hover:text-black">
               Download logo
             </button>
-            <a href={`mailto:${SALON_EMAIL}`} className="hover:text-black">
-              Contact
-            </a>
-            <span>© 2026 {SALON_NAME}</span>
+            <button
+              type="button"
+              onClick={() => navigateTo('/admin')}
+              className="font-medium text-[#9a533e] hover:underline"
+            >
+              Studio Admin
+            </button>
+            <span>© 2026 {salonState.studioInfo.salonName}</span>
           </div>
         </div>
       </footer>
 
       <BookingModal
         open={bookingOpen}
-        serviceId={selectedServiceId}
-        braiderId={selectedBraiderId}
+        salonName={salonState.studioInfo.salonName}
+        services={salonState.services}
+        braiders={salonState.braiders}
+        discounts={salonState.discounts}
+        serviceId={activeService?.id ?? ''}
+        braiderId={activeBraider?.id ?? ''}
         slotId={selectedSlotId}
-        bookedSlotIds={bookedSlotIds}
+        bookedSlotIds={salonState.bookedSlotIds}
+        initialPromoCode={initialPromoCode}
         onSelectService={(id) => setSelectedServiceId(id)}
         onSelectBraider={(id) => handleSelectBraider(id)}
         onSelectSlot={(id) => setSelectedSlotId(id)}
-        onConfirmBooking={handleConfirmBooking}
+        onBookingCreated={(bookedIds) =>
+          setSalonState((prev) => ({ ...prev, bookedSlotIds: bookedIds }))
+        }
         onClose={() => setBookingOpen(false)}
       />
     </main>

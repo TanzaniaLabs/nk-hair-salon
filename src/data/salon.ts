@@ -6,6 +6,7 @@ export type ServiceItem = {
   durationMin: number
   priceFrom: number
   tone: 'dark' | 'light' | 'warm'
+  active: boolean
 }
 
 export type TimeSlot = {
@@ -28,152 +29,420 @@ export type BraiderProfile = {
   social: string
   studio: string
   backdropClass: string
+  photoUrl?: string
+  active: boolean
   slots: TimeSlot[]
+}
+
+export type SalonUpdate = {
+  id: string
+  title: string
+  message: string
+  tag: string
+  dateLabel: string
+  pinned: boolean
+  active: boolean
+}
+
+export type DiscountOffer = {
+  id: string
+  title: string
+  code: string
+  type: 'percent' | 'fixed'
+  amount: number
+  description: string
+  bannerText: string
+  active: boolean
+  showBanner: boolean
+}
+
+export type HolidayPresetId =
+  | 'none'
+  | 'christmas'
+  | 'new-year'
+  | 'valentines'
+  | 'eid'
+  | 'mothers-day'
+  | 'heritage'
+  | 'custom'
+
+export type HolidayThemeConfig = {
+  presetId: HolidayPresetId
+  enabled: boolean
+  badge: string
+  headline: string
+  message: string
+  accentBg: string
+  accentText: string
+  bannerBg: string
+}
+
+export type SocialLinks = {
+  instagram: string
+  tiktok: string
+  facebook: string
+  youtube: string
+}
+
+export type StudioInfo = {
+  salonName: string
+  tagline: string
+  heroEyebrow: string
+  cityLabel: string
+  address: string
+  hours: string
+  phone: string
+  email: string
+}
+
+export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled'
+
+export type BookingRecord = {
+  id: string
+  createdAt: string
+  serviceId: string
+  serviceName: string
+  originalPrice: number
+  finalPrice: number
+  promoCode?: string
+  durationMin: number
+  braiderId: string
+  braiderName: string
+  slotId: string
+  dateLabel: string
+  timeLabel: string
+  isoStart: string
+  clientName: string
+  clientEmail: string
+  clientPhone: string
+  notes: string
+  status: BookingStatus
+}
+
+export type SalonState = {
+  studioInfo: StudioInfo
+  socials: SocialLinks
+  holidayTheme: HolidayThemeConfig
+  discounts: DiscountOffer[]
+  updates: SalonUpdate[]
+  services: ServiceItem[]
+  braiders: BraiderProfile[]
+  bookedSlotIds: string[]
 }
 
 export const SALON_NAME = 'NK HAIR SALON'
 export const SALON_EMAIL = 'hello@nkhairsalon.com'
 
-export const SERVICES: ServiceItem[] = [
+export const BACKDROP_PRESETS = [
   {
-    id: 'knotless-braids',
-    number: '01',
-    name: 'Knotless Braids',
-    description:
-      'Lightweight, low-tension braids with clean parting and a natural finish.',
-    durationMin: 240,
-    priceFrom: 220,
-    tone: 'dark',
+    id: 'rose',
+    label: 'Warm Rose',
+    className: 'bg-[radial-gradient(circle_at_30%_25%,#fff7ef_0%,#e7cbb6_55%,#c58d74_100%)]',
   },
   {
-    id: 'boho-braids',
-    number: '02',
-    name: 'Boho Braids',
-    description:
-      'Soft, dimensional braids finished with free-flowing textured pieces.',
-    durationMin: 300,
-    priceFrom: 280,
-    tone: 'light',
+    id: 'champagne',
+    label: 'Champagne Cream',
+    className: 'bg-[radial-gradient(circle_at_30%_25%,#fffaf2_0%,#eedcc7_55%,#d5b08f_100%)]',
   },
   {
-    id: 'stitch-cornrows',
-    number: '03',
-    name: 'Stitch Cornrows',
-    description:
-      'Precise, sculptural cornrows designed for comfort and a polished finish.',
-    durationMin: 180,
-    priceFrom: 160,
-    tone: 'warm',
+    id: 'bronze',
+    label: 'Rich Bronze',
+    className: 'bg-[radial-gradient(circle_at_30%_25%,#fff7ef_0%,#e2c3ac_50%,#a86f54_100%)]',
   },
   {
-    id: 'fulani-braids',
-    number: '04',
-    name: 'Fulani Braids',
-    description:
-      'A modern interpretation of classic Fulani patterns with customizable details.',
-    durationMin: 240,
-    priceFrom: 240,
-    tone: 'warm',
+    id: 'espresso',
+    label: 'Espresso Gold',
+    className: 'bg-[radial-gradient(circle_at_30%_25%,#f9efe3_0%,#d4af8a_55%,#7c5038_100%)]',
   },
-  {
-    id: 'loc-maintenance',
-    number: '05',
-    name: 'Loc Maintenance',
-    description:
-      'Healthy retwisting, cleansing, and finishing tailored to your loc journey.',
-    durationMin: 120,
-    priceFrom: 120,
-    tone: 'warm',
-  },
-  {
-    id: 'natural-styling',
-    number: '06',
-    name: 'Natural Styling',
-    description:
-      'Texture-led twists, sets, and sculpted styles with lasting definition.',
-    durationMin: 90,
-    priceFrom: 95,
-    tone: 'warm',
-  },
-]
+] as const
 
-export const BRAIDERS: BraiderProfile[] = [
-  {
-    id: 'amara-james',
-    name: 'Amara James',
-    role: 'Master Braider',
-    shortBio:
-      'Amara creates polished, low-tension protective styles with a focus on clean parting and ease.',
-    fullBio:
-      'Amara creates polished, low-tension protective styles with a focus on clean parting, scalp comfort, and effortless longevity.',
-    specialties: ['Knotless Braids', 'Stitch Cornrows', 'Fulani Braids'],
-    phone: '(404) 555-0142',
-    email: 'amara@nkhairsalon.com',
-    social: '@amarabraids',
-    studio: 'NK HAIR SALON, Atlanta',
-    backdropClass: 'bg-[radial-gradient(circle_at_30%_25%,#fff7ef_0%,#e7cbb6_55%,#c58d74_100%)]',
-    slots: [
-      { id: 'amara-1', dateLabel: 'Tue, Dec 15', timeLabel: '3:00 PM', isoStart: '2026-12-15T15:00:00', available: true },
-      { id: 'amara-2', dateLabel: 'Wed, Dec 16', timeLabel: '11:00 AM', isoStart: '2026-12-16T11:00:00', available: false },
-      { id: 'amara-3', dateLabel: 'Wed, Dec 16', timeLabel: '4:00 PM', isoStart: '2026-12-16T16:00:00', available: true },
-      { id: 'amara-4', dateLabel: 'Thu, Dec 17', timeLabel: '10:00 AM', isoStart: '2026-12-17T10:00:00', available: true },
-      { id: 'amara-5', dateLabel: 'Thu, Dec 17', timeLabel: '3:00 PM', isoStart: '2026-12-17T15:00:00', available: true },
-      { id: 'amara-6', dateLabel: 'Fri, Dec 18', timeLabel: '12:00 PM', isoStart: '2026-12-18T12:00:00', available: false },
-      { id: 'amara-7', dateLabel: 'Fri, Dec 18', timeLabel: '5:00 PM', isoStart: '2026-12-18T17:00:00', available: true },
-      { id: 'amara-8', dateLabel: 'Sat, Dec 19', timeLabel: '11:00 AM', isoStart: '2026-12-19T11:00:00', available: true },
-    ],
+export const HOLIDAY_PRESETS: Record<HolidayPresetId, Omit<HolidayThemeConfig, 'enabled'>> = {
+  none: {
+    presetId: 'none',
+    badge: 'Studio Classic',
+    headline: 'Beauty begins with you.',
+    message: 'Clean, calm appointments tailored to your natural beauty.',
+    accentBg: 'bg-[#ead9c4]',
+    accentText: 'text-[#9a533e]',
+    bannerBg: 'bg-[#17120f] text-white',
   },
-  {
-    id: 'nia-brooks',
-    name: 'Nia Brooks',
-    role: 'Protective Style Artist',
-    shortBio:
-      'Nia blends modern shape with traditional technique, creating expressive styles that protect natural hair.',
-    fullBio:
-      'Nia blends modern shape with traditional technique, creating expressive styles that protect natural hair without compromising ease.',
-    specialties: ['Fulani Braids', 'Boho Braids', 'Natural Styling'],
+  christmas: {
+    presetId: 'christmas',
+    badge: 'Holiday Wishes',
+    headline: 'Warmest Holiday Wishes from NK HAIR SALON.',
+    message:
+      'Celebrate the festive season with glowing protective styles. Book early for December & holiday appointments.',
+    accentBg: 'bg-[#e7efe9]',
+    accentText: 'text-[#1c5637]',
+    bannerBg: 'bg-[#133824] text-white',
+  },
+  'new-year': {
+    presetId: 'new-year',
+    badge: 'New Year Glow',
+    headline: 'Step into the New Year with effortless beauty.',
+    message:
+      'Fresh starts, healthy hair rituals, and sculpted styles for every celebration ahead.',
+    accentBg: 'bg-[#f6eedb]',
+    accentText: 'text-[#87621e]',
+    bannerBg: 'bg-[#171412] text-[#f5dfb0]',
+  },
+  valentines: {
+    presetId: 'valentines',
+    badge: 'Love Your Crown',
+    headline: 'Love your crown this Valentine season.',
+    message:
+      'Treat yourself or someone special to silk presses, boho braids, and restorative scalp care.',
+    accentBg: 'bg-[#fae7ea]',
+    accentText: 'text-[#9b2c46]',
+    bannerBg: 'bg-[#4d1423] text-white',
+  },
+  eid: {
+    presetId: 'eid',
+    badge: 'Eid Mubarak',
+    headline: 'Eid Mubarak from our chair to yours.',
+    message:
+      'Wishing you joy, peace, and radiance as you gather with family and friends.',
+    accentBg: 'bg-[#e6f0ec]',
+    accentText: 'text-[#1b5e46]',
+    bannerBg: 'bg-[#0f3d2e] text-[#f7e7b7]',
+  },
+  'mothers-day': {
+    presetId: 'mothers-day',
+    badge: "Mother's Day",
+    headline: "Celebrating every mother's beauty and grace.",
+    message:
+      'Gift calm self-care, restorative treatments, and timeless styling this Mother’s Day.',
+    accentBg: 'bg-[#f8eae3]',
+    accentText: 'text-[#9a533e]',
+    bannerBg: 'bg-[#5d3024] text-white',
+  },
+  heritage: {
+    presetId: 'heritage',
+    badge: 'Crown & Heritage',
+    headline: 'Honoring natural texture, artistry, and heritage.',
+    message:
+      'Rooted in traditional technique and modern care that celebrates every coil, braid, and loc.',
+    accentBg: 'bg-[#efe4d4]',
+    accentText: 'text-[#7c4820]',
+    bannerBg: 'bg-[#2a1a12] text-[#f3d9b1]',
+  },
+  custom: {
+    presetId: 'custom',
+    badge: 'Special Season',
+    headline: 'Seasonal greetings from NK HAIR SALON.',
+    message: 'Thank you for trusting us with your hair care and styling.',
+    accentBg: 'bg-[#ead9c4]',
+    accentText: 'text-[#9a533e]',
+    bannerBg: 'bg-[#17120f] text-white',
+  },
+}
+
+export const DEFAULT_SALON_STATE: SalonState = {
+  studioInfo: {
+    salonName: SALON_NAME,
+    tagline: 'Beauty begins with you.',
+    heroEyebrow: SALON_NAME,
+    cityLabel: 'NK HAIR SALON, Atlanta',
+    address: 'Atlanta, GA · By Appointment',
+    hours: 'Tue–Sat: 9:00 AM – 7:00 PM',
     phone: '(404) 555-0188',
-    email: 'nia@nkhairsalon.com',
-    social: '@nianaturally',
-    studio: 'NK HAIR SALON, Atlanta',
-    backdropClass: 'bg-[radial-gradient(circle_at_30%_25%,#fffaf2_0%,#eedcc7_55%,#d5b08f_100%)]',
-    slots: [
-      { id: 'nia-1', dateLabel: 'Tue, Dec 15', timeLabel: '7:00 PM', isoStart: '2026-12-15T19:00:00', available: true },
-      { id: 'nia-2', dateLabel: 'Wed, Dec 16', timeLabel: '3:00 PM', isoStart: '2026-12-16T15:00:00', available: false },
-      { id: 'nia-3', dateLabel: 'Wed, Dec 16', timeLabel: '7:00 PM', isoStart: '2026-12-16T19:00:00', available: true },
-      { id: 'nia-4', dateLabel: 'Thu, Dec 17', timeLabel: '3:00 PM', isoStart: '2026-12-17T15:00:00', available: true },
-      { id: 'nia-5', dateLabel: 'Thu, Dec 17', timeLabel: '7:00 PM', isoStart: '2026-12-17T19:00:00', available: false },
-      { id: 'nia-6', dateLabel: 'Fri, Dec 18', timeLabel: '3:00 PM', isoStart: '2026-12-18T15:00:00', available: true },
-      { id: 'nia-7', dateLabel: 'Fri, Dec 18', timeLabel: '7:00 PM', isoStart: '2026-12-18T19:00:00', available: true },
-      { id: 'nia-8', dateLabel: 'Sat, Dec 19', timeLabel: '3:00 PM', isoStart: '2026-12-19T15:00:00', available: true },
-    ],
+    email: SALON_EMAIL,
   },
-  {
-    id: 'zuri-ellis',
-    name: 'Zuri Ellis',
-    role: 'Texture & Loc Specialist',
-    shortBio:
-      'Zuri specializes in healthy loc care and dimensional texture work with lasting definition.',
-    fullBio:
-      'Zuri specializes in healthy loc care and dimensional texture work, pairing scalp-first hydration rituals with refined finishes.',
-    specialties: ['Loc Maintenance', 'Natural Styling', 'Knotless Braids'],
-    phone: '(404) 555-0196',
-    email: 'zuri@nkhairsalon.com',
-    social: '@zurilocs',
-    studio: 'NK HAIR SALON, Atlanta',
-    backdropClass: 'bg-[radial-gradient(circle_at_30%_25%,#fff7ef_0%,#e2c3ac_50%,#a86f54_100%)]',
-    slots: [
-      { id: 'zuri-1', dateLabel: 'Tue, Dec 15', timeLabel: '5:00 PM', isoStart: '2026-12-15T17:00:00', available: true },
-      { id: 'zuri-2', dateLabel: 'Wed, Dec 16', timeLabel: '1:00 PM', isoStart: '2026-12-16T13:00:00', available: true },
-      { id: 'zuri-3', dateLabel: 'Wed, Dec 16', timeLabel: '5:00 PM', isoStart: '2026-12-16T17:00:00', available: false },
-      { id: 'zuri-4', dateLabel: 'Thu, Dec 17', timeLabel: '1:00 PM', isoStart: '2026-12-17T13:00:00', available: true },
-      { id: 'zuri-5', dateLabel: 'Thu, Dec 17', timeLabel: '6:00 PM', isoStart: '2026-12-17T18:00:00', available: true },
-      { id: 'zuri-6', dateLabel: 'Fri, Dec 18', timeLabel: '2:00 PM', isoStart: '2026-12-18T14:00:00', available: true },
-      { id: 'zuri-7', dateLabel: 'Fri, Dec 18', timeLabel: '6:00 PM', isoStart: '2026-12-18T18:00:00', available: false },
-      { id: 'zuri-8', dateLabel: 'Sat, Dec 19', timeLabel: '1:00 PM', isoStart: '2026-12-19T13:00:00', available: true },
-    ],
+  socials: {
+    instagram: '@nkhairsalon',
+    tiktok: '@nkhairsalon',
+    facebook: 'nkhairsalon',
+    youtube: '',
   },
-]
+  holidayTheme: {
+    ...HOLIDAY_PRESETS.christmas,
+    enabled: true,
+  },
+  discounts: [
+    {
+      id: 'opening-20',
+      title: 'Grand Opening Offer',
+      code: 'NKOPEN20',
+      type: 'percent',
+      amount: 20,
+      description: 'Enjoy 20% off your first protective style or natural care visit when we open.',
+      bannerText: 'Grand Opening Special — 20% off with code NKOPEN20',
+      active: true,
+      showBanner: true,
+    },
+  ],
+  updates: [
+    {
+      id: 'upd-opening',
+      title: 'Now accepting opening appointments',
+      message:
+        'Our chairs are open for December bookings! Reserve early and apply code NKOPEN20 at checkout for 20% off.',
+      tag: 'Studio News',
+      dateLabel: 'Dec 15, 2026',
+      pinned: true,
+      active: true,
+    },
+    {
+      id: 'upd-scalp',
+      title: 'Complimentary scalp consultation',
+      message:
+        'Every braiding and loc appointment begins with a personalized moisture and tension check.',
+      tag: 'Care Ritual',
+      dateLabel: 'Dec 2026',
+      pinned: false,
+      active: true,
+    },
+  ],
+  services: [
+    {
+      id: 'knotless-braids',
+      number: '01',
+      name: 'Knotless Braids',
+      description:
+        'Lightweight, low-tension braids with clean parting and a natural finish.',
+      durationMin: 240,
+      priceFrom: 220,
+      tone: 'dark',
+      active: true,
+    },
+    {
+      id: 'boho-braids',
+      number: '02',
+      name: 'Boho Braids',
+      description:
+        'Soft, dimensional braids finished with free-flowing textured pieces.',
+      durationMin: 300,
+      priceFrom: 280,
+      tone: 'light',
+      active: true,
+    },
+    {
+      id: 'stitch-cornrows',
+      number: '03',
+      name: 'Stitch Cornrows',
+      description:
+        'Precise, sculptural cornrows designed for comfort and a polished finish.',
+      durationMin: 180,
+      priceFrom: 160,
+      tone: 'warm',
+      active: true,
+    },
+    {
+      id: 'fulani-braids',
+      number: '04',
+      name: 'Fulani Braids',
+      description:
+        'A modern interpretation of classic Fulani patterns with customizable details.',
+      durationMin: 240,
+      priceFrom: 240,
+      tone: 'warm',
+      active: true,
+    },
+    {
+      id: 'loc-maintenance',
+      number: '05',
+      name: 'Loc Maintenance',
+      description:
+        'Healthy retwisting, cleansing, and finishing tailored to your loc journey.',
+      durationMin: 120,
+      priceFrom: 120,
+      tone: 'warm',
+      active: true,
+    },
+    {
+      id: 'natural-styling',
+      number: '06',
+      name: 'Natural Styling',
+      description:
+        'Texture-led twists, sets, and sculpted styles with lasting definition.',
+      durationMin: 90,
+      priceFrom: 95,
+      tone: 'warm',
+      active: true,
+    },
+  ],
+  braiders: [
+    {
+      id: 'amara-james',
+      name: 'Amara James',
+      role: 'Master Braider',
+      shortBio:
+        'Amara creates polished, low-tension protective styles with a focus on clean parting and ease.',
+      fullBio:
+        'Amara creates polished, low-tension protective styles with a focus on clean parting, scalp comfort, and effortless longevity.',
+      specialties: ['Knotless Braids', 'Stitch Cornrows', 'Fulani Braids'],
+      phone: '(404) 555-0142',
+      email: 'amara@nkhairsalon.com',
+      social: '@amarabraids',
+      studio: 'NK HAIR SALON, Atlanta',
+      backdropClass: BACKDROP_PRESETS[0].className,
+      active: true,
+      slots: [
+        { id: 'amara-1', dateLabel: 'Tue, Dec 15', timeLabel: '3:00 PM', isoStart: '2026-12-15T15:00:00', available: true },
+        { id: 'amara-2', dateLabel: 'Wed, Dec 16', timeLabel: '11:00 AM', isoStart: '2026-12-16T11:00:00', available: false },
+        { id: 'amara-3', dateLabel: 'Wed, Dec 16', timeLabel: '4:00 PM', isoStart: '2026-12-16T16:00:00', available: true },
+        { id: 'amara-4', dateLabel: 'Thu, Dec 17', timeLabel: '10:00 AM', isoStart: '2026-12-17T10:00:00', available: true },
+        { id: 'amara-5', dateLabel: 'Thu, Dec 17', timeLabel: '3:00 PM', isoStart: '2026-12-17T15:00:00', available: true },
+        { id: 'amara-6', dateLabel: 'Fri, Dec 18', timeLabel: '12:00 PM', isoStart: '2026-12-18T12:00:00', available: false },
+        { id: 'amara-7', dateLabel: 'Fri, Dec 18', timeLabel: '5:00 PM', isoStart: '2026-12-18T17:00:00', available: true },
+        { id: 'amara-8', dateLabel: 'Sat, Dec 19', timeLabel: '11:00 AM', isoStart: '2026-12-19T11:00:00', available: true },
+      ],
+    },
+    {
+      id: 'nia-brooks',
+      name: 'Nia Brooks',
+      role: 'Protective Style Artist',
+      shortBio:
+        'Nia blends modern shape with traditional technique, creating expressive styles that protect natural hair.',
+      fullBio:
+        'Nia blends modern shape with traditional technique, creating expressive styles that protect natural hair without compromising ease.',
+      specialties: ['Fulani Braids', 'Boho Braids', 'Natural Styling'],
+      phone: '(404) 555-0188',
+      email: 'nia@nkhairsalon.com',
+      social: '@nianaturally',
+      studio: 'NK HAIR SALON, Atlanta',
+      backdropClass: BACKDROP_PRESETS[1].className,
+      active: true,
+      slots: [
+        { id: 'nia-1', dateLabel: 'Tue, Dec 15', timeLabel: '7:00 PM', isoStart: '2026-12-15T19:00:00', available: true },
+        { id: 'nia-2', dateLabel: 'Wed, Dec 16', timeLabel: '3:00 PM', isoStart: '2026-12-16T15:00:00', available: false },
+        { id: 'nia-3', dateLabel: 'Wed, Dec 16', timeLabel: '7:00 PM', isoStart: '2026-12-16T19:00:00', available: true },
+        { id: 'nia-4', dateLabel: 'Thu, Dec 17', timeLabel: '3:00 PM', isoStart: '2026-12-17T15:00:00', available: true },
+        { id: 'nia-5', dateLabel: 'Thu, Dec 17', timeLabel: '7:00 PM', isoStart: '2026-12-17T19:00:00', available: false },
+        { id: 'nia-6', dateLabel: 'Fri, Dec 18', timeLabel: '3:00 PM', isoStart: '2026-12-18T15:00:00', available: true },
+        { id: 'nia-7', dateLabel: 'Fri, Dec 18', timeLabel: '7:00 PM', isoStart: '2026-12-18T19:00:00', available: true },
+        { id: 'nia-8', dateLabel: 'Sat, Dec 19', timeLabel: '3:00 PM', isoStart: '2026-12-19T15:00:00', available: true },
+      ],
+    },
+    {
+      id: 'zuri-ellis',
+      name: 'Zuri Ellis',
+      role: 'Texture & Loc Specialist',
+      shortBio:
+        'Zuri specializes in healthy loc care and dimensional texture work with lasting definition.',
+      fullBio:
+        'Zuri specializes in healthy loc care and dimensional texture work, pairing scalp-first hydration rituals with refined finishes.',
+      specialties: ['Loc Maintenance', 'Natural Styling', 'Knotless Braids'],
+      phone: '(404) 555-0196',
+      email: 'zuri@nkhairsalon.com',
+      social: '@zurilocs',
+      studio: 'NK HAIR SALON, Atlanta',
+      backdropClass: BACKDROP_PRESETS[2].className,
+      active: true,
+      slots: [
+        { id: 'zuri-1', dateLabel: 'Tue, Dec 15', timeLabel: '5:00 PM', isoStart: '2026-12-15T17:00:00', available: true },
+        { id: 'zuri-2', dateLabel: 'Wed, Dec 16', timeLabel: '1:00 PM', isoStart: '2026-12-16T13:00:00', available: true },
+        { id: 'zuri-3', dateLabel: 'Wed, Dec 16', timeLabel: '5:00 PM', isoStart: '2026-12-16T17:00:00', available: false },
+        { id: 'zuri-4', dateLabel: 'Thu, Dec 17', timeLabel: '1:00 PM', isoStart: '2026-12-17T13:00:00', available: true },
+        { id: 'zuri-5', dateLabel: 'Thu, Dec 17', timeLabel: '6:00 PM', isoStart: '2026-12-17T18:00:00', available: true },
+        { id: 'zuri-6', dateLabel: 'Fri, Dec 18', timeLabel: '2:00 PM', isoStart: '2026-12-18T14:00:00', available: true },
+        { id: 'zuri-7', dateLabel: 'Fri, Dec 18', timeLabel: '6:00 PM', isoStart: '2026-12-18T18:00:00', available: false },
+        { id: 'zuri-8', dateLabel: 'Sat, Dec 19', timeLabel: '1:00 PM', isoStart: '2026-12-19T13:00:00', available: true },
+      ],
+    },
+  ],
+  bookedSlotIds: [],
+}
 
 export const STUDIO_PILLARS = [
   ['01', 'Consult', 'We begin with your hair history, lifestyle, and vision.'],

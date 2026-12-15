@@ -1,24 +1,29 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  BRAIDERS,
   SALON_EMAIL,
   SALON_NAME,
-  SERVICES,
   type BraiderProfile,
+  type DiscountOffer,
   type ServiceItem,
   type TimeSlot,
 } from '@/data/salon'
+import { calcDiscountedPrice, createBooking } from '@/lib/storage'
 
 type BookingModalProps = {
   open: boolean
+  salonName: string
+  services: ServiceItem[]
+  braiders: BraiderProfile[]
+  discounts: DiscountOffer[]
   serviceId: string
   braiderId: string
   slotId: string | null
   bookedSlotIds: string[]
+  initialPromoCode?: string
   onSelectService: (id: string) => void
   onSelectBraider: (id: string) => void
   onSelectSlot: (id: string) => void
-  onConfirmBooking: (slotId: string) => void
+  onBookingCreated: (bookedSlotIds: string[]) => void
   onClose: () => void
 }
 
@@ -28,22 +33,32 @@ function formatIcsDate(date: Date) {
 
 export function BookingModal({
   open,
+  salonName,
+  services,
+  braiders,
+  discounts,
   serviceId,
   braiderId,
   slotId,
   bookedSlotIds,
+  initialPromoCode = '',
   onSelectService,
   onSelectBraider,
   onSelectSlot,
-  onConfirmBooking,
+  onBookingCreated,
   onClose,
 }: BookingModalProps) {
   const [guestName, setGuestName] = useState('')
   const [guestEmail, setGuestEmail] = useState('')
   const [guestPhone, setGuestPhone] = useState('')
+  const [promoCodeInput, setPromoCodeInput] = useState('')
   const [notes, setNotes] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState(false)
   const [confirmedSlot, setConfirmedSlot] = useState<TimeSlot | null>(null)
+  const [confirmedFinalPrice, setConfirmedFinalPrice] = useState<number | null>(null)
+  const [confirmedPromoCode, setConfirmedPromoCode] = useState<string>('')
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -51,6 +66,11 @@ export function BookingModal({
     if (!open) return
     setSubmitted(false)
     setConfirmedSlot(null)
+    setConfirmedFinalPrice(null)
+    setError(null)
+    const activeDefaultOffer = discounts.find((d) => d.active)
+    setPromoCodeInput(initialPromoCode || activeDefaultOffer?.code || '')
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onCloseRef.current()
@@ -58,43 +78,84 @@ export function BookingModal({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open])
+  }, [open, initialPromoCode, discounts])
 
   if (!open) return null
 
+  const activeServices = services.filter((s) => s.active)
+  const activeBraiders = braiders.filter((b) => b.active)
+
   const activeService: ServiceItem =
-    SERVICES.find((service) => service.id === serviceId) ?? SERVICES[0]
+    activeServices.find((service) => service.id === serviceId) ?? activeServices[0] ?? services[0]
   const activeBraider: BraiderProfile =
-    BRAIDERS.find((braider) => braider.id === braiderId) ?? BRAIDERS[0]
-  const availableSlots = activeBraider.slots.filter(
+    activeBraiders.find((braider) => braider.id === braiderId) ?? activeBraiders[0] ?? braiders[0]
+
+  const availableSlots = (activeBraider?.slots ?? []).filter(
     (slot) => slot.available && !bookedSlotIds.includes(slot.id),
   )
   const activeSlot: TimeSlot | undefined =
     availableSlots.find((slot) => slot.id === slotId) ?? availableSlots[0]
   const summarySlot = submitted ? (confirmedSlot ?? activeSlot) : activeSlot
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const normalizedCode = promoCodeInput.trim().toUpperCase()
+  const matchedOffer = discounts.find(
+    (offer) => offer.active && offer.code.trim().toUpperCase() === normalizedCode,
+  )
+  const finalPrice = calcDiscountedPrice(activeService.priceFrom, matchedOffer)
+  const displayFinalPrice = submitted && confirmedFinalPrice !== null ? confirmedFinalPrice : finalPrice
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (activeSlot) {
-      setConfirmedSlot(activeSlot)
-      onSelectSlot(activeSlot.id)
-      onConfirmBooking(activeSlot.id)
+    if (!activeService || !activeBraider) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      const result = await createBooking({
+        serviceId: activeService.id,
+        serviceName: activeService.name,
+        originalPrice: activeService.priceFrom,
+        finalPrice,
+        promoCode: matchedOffer ? matchedOffer.code : undefined,
+        durationMin: activeService.durationMin,
+        braiderId: activeBraider.id,
+        braiderName: activeBraider.name,
+        slotId: activeSlot?.id ?? '',
+        dateLabel: activeSlot?.dateLabel ?? 'Flexible date',
+        timeLabel: activeSlot?.timeLabel ?? 'Next available',
+        isoStart: activeSlot?.isoStart ?? new Date().toISOString(),
+        clientName: guestName.trim(),
+        clientEmail: guestEmail.trim(),
+        clientPhone: guestPhone.trim(),
+        notes: notes.trim(),
+      })
+
+      if (activeSlot) {
+        setConfirmedSlot(activeSlot)
+        onSelectSlot(activeSlot.id)
+      }
+      setConfirmedFinalPrice(finalPrice)
+      setConfirmedPromoCode(matchedOffer ? matchedOffer.code : '')
+      onBookingCreated(result.bookedSlotIds)
+      setSubmitted(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save booking right now.')
+    } finally {
+      setSubmitting(false)
     }
-    setSubmitted(true)
   }
 
   const buildMailtoHref = () => {
     const subject = encodeURIComponent(
-      `${SALON_NAME} Appointment Request — ${activeService.name}`,
+      `${salonName || SALON_NAME} Appointment Request — ${activeService.name}`,
     )
     const body = encodeURIComponent(
       [
-        `Hello ${activeBraider.name} & ${SALON_NAME},`,
+        `Hello ${activeBraider.name} & ${salonName || SALON_NAME},`,
         ``,
         `Client: ${guestName || 'Not provided'}`,
         `Email: ${guestEmail || 'Not provided'}`,
         `Phone: ${guestPhone || 'Not provided'}`,
-        `Service: ${activeService.name} (${activeService.durationMin} min · from $${activeService.priceFrom})`,
+        `Service: ${activeService.name} (${activeService.durationMin} min · from $${displayFinalPrice}${confirmedPromoCode ? ` with ${confirmedPromoCode}` : ''})`,
         `Stylist: ${activeBraider.name} (${activeBraider.role})`,
         `Requested Time: ${summarySlot ? `${summarySlot.dateLabel} at ${summarySlot.timeLabel}` : 'Next available'}`,
         `Notes: ${notes || 'None'}`,
@@ -117,8 +178,8 @@ export function BookingModal({
       `DTSTAMP:${formatIcsDate(new Date())}`,
       `DTSTART:${formatIcsDate(start)}`,
       `DTEND:${formatIcsDate(end)}`,
-      `SUMMARY:${activeService.name} with ${activeBraider.name} — ${SALON_NAME}`,
-      `DESCRIPTION:Service: ${activeService.name} (${activeService.durationMin} min, from $${activeService.priceFrom})\\nStylist: ${activeBraider.name}\\nEmail: ${activeBraider.email}`,
+      `SUMMARY:${activeService.name} with ${activeBraider.name} — ${salonName || SALON_NAME}`,
+      `DESCRIPTION:Service: ${activeService.name} (${activeService.durationMin} min, from $${displayFinalPrice})\\nStylist: ${activeBraider.name}\\nEmail: ${activeBraider.email}`,
       `LOCATION:${activeBraider.studio}`,
       'END:VEVENT',
       'END:VCALENDAR',
@@ -148,7 +209,7 @@ export function BookingModal({
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#9a533e]">
-              {SALON_NAME}
+              {salonName || SALON_NAME}
             </p>
             <h2
               id="booking-modal-title"
@@ -178,15 +239,17 @@ export function BookingModal({
         {submitted ? (
           <div className="mt-6 space-y-5">
             <p className="text-sm leading-6 text-black/65">
-              Thank you{guestName ? `, ${guestName}` : ''}. Your reservation request for{' '}
+              Thank you{guestName ? `, ${guestName}` : ''}. Your reservation for{' '}
               <span className="font-semibold text-black">{activeService.name}</span> with{' '}
-              <span className="font-semibold text-black">{activeBraider.name}</span> is ready.
+              <span className="font-semibold text-black">{activeBraider.name}</span> has been
+              recorded for our studio team.
             </p>
 
             <div className="rounded-2xl bg-[#f5f5f7] p-5 text-xs leading-6 text-black/75">
               <p>
                 <strong className="text-black">Service:</strong> {activeService.name} (
-                {activeService.durationMin} min · from ${activeService.priceFrom})
+                {activeService.durationMin} min · from ${displayFinalPrice}
+                {confirmedPromoCode ? ` · Promo ${confirmedPromoCode} applied` : ''})
               </p>
               <p>
                 <strong className="text-black">Artist:</strong> {activeBraider.name} (
@@ -235,6 +298,12 @@ export function BookingModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {error && (
+              <div className="rounded-xl bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+                {error}
+              </div>
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="modal-service" className="block text-xs font-medium text-black/70">
@@ -246,7 +315,7 @@ export function BookingModal({
                   onChange={(event) => onSelectService(event.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-black"
                 >
-                  {SERVICES.map((service) => (
+                  {activeServices.map((service) => (
                     <option key={service.id} value={service.id}>
                       {service.name} · from ${service.priceFrom}
                     </option>
@@ -264,7 +333,7 @@ export function BookingModal({
                   onChange={(event) => onSelectBraider(event.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-black"
                 >
-                  {BRAIDERS.map((braider) => (
+                  {activeBraiders.map((braider) => (
                     <option key={braider.id} value={braider.id}>
                       {braider.name} ({braider.role})
                     </option>
@@ -277,28 +346,35 @@ export function BookingModal({
               <span className="block text-xs font-medium text-black/70">
                 Available times for {activeBraider.name}
               </span>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {availableSlots.map((slot) => {
-                  const isSelected = activeSlot?.id === slot.id
-                  return (
-                    <button
-                      key={slot.id}
-                      type="button"
-                      onClick={() => onSelectSlot(slot.id)}
-                      className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
-                        isSelected
-                          ? 'border-black bg-black text-white'
-                          : 'border-[#bfe8cb] bg-[#f2faf4] text-black hover:border-[#6cc088]'
-                      }`}
-                    >
-                      <span className="block font-medium">{slot.dateLabel}</span>
-                      <span className={isSelected ? 'text-white/80' : 'text-black/65'}>
-                        {slot.timeLabel}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+              {availableSlots.length === 0 ? (
+                <p className="mt-2 rounded-xl bg-[#f5f5f7] px-3.5 py-3 text-xs text-black/60">
+                  All listed slots for {activeBraider.name} are currently booked. Submit your
+                  request and our concierge will match the next opening.
+                </p>
+              ) : (
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {availableSlots.map((slot) => {
+                    const isSelected = activeSlot?.id === slot.id
+                    return (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        onClick={() => onSelectSlot(slot.id)}
+                        className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                          isSelected
+                            ? 'border-black bg-black text-white'
+                            : 'border-[#bfe8cb] bg-[#f2faf4] text-black hover:border-[#6cc088]'
+                        }`}
+                      >
+                        <span className="block font-medium">{slot.dateLabel}</span>
+                        <span className={isSelected ? 'text-white/80' : 'text-black/65'}>
+                          {slot.timeLabel}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -345,24 +421,57 @@ export function BookingModal({
               </div>
             </div>
 
-            <div>
-              <label htmlFor="hair-notes" className="block text-xs font-medium text-black/70">
-                Length, color, or hair notes
-              </label>
-              <textarea
-                id="hair-notes"
-                rows={2}
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                placeholder="Mid-back length, natural 1B, sensitive scalp..."
-                className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-sm outline-none focus:border-black"
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="promo-code" className="block text-xs font-medium text-black/70">
+                  Discount / Promo code
+                </label>
+                <input
+                  id="promo-code"
+                  type="text"
+                  value={promoCodeInput}
+                  onChange={(event) => setPromoCodeInput(event.target.value)}
+                  placeholder="e.g. NKOPEN20"
+                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-sm uppercase outline-none focus:border-black"
+                />
+                {matchedOffer && (
+                  <p className="mt-1 text-[11px] font-medium text-[#1b6f3d]">
+                    {matchedOffer.title} applied (
+                    {matchedOffer.type === 'percent'
+                      ? `${matchedOffer.amount}% off`
+                      : `$${matchedOffer.amount} off`}
+                    )
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="hair-notes" className="block text-xs font-medium text-black/70">
+                  Length, color, or hair notes
+                </label>
+                <input
+                  id="hair-notes"
+                  type="text"
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Mid-back length, natural 1B..."
+                  className="mt-1.5 w-full rounded-xl border border-black/15 px-3.5 py-2.5 text-sm outline-none focus:border-black"
+                />
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-3 pt-2">
-              <p className="text-xs text-black/50">
-                {activeService.durationMin} min · from ${activeService.priceFrom}
-              </p>
+              <div className="text-xs text-black/60">
+                <span>{activeService.durationMin} min · </span>
+                {matchedOffer ? (
+                  <>
+                    <span className="line-through text-black/35">${activeService.priceFrom}</span>{' '}
+                    <span className="font-semibold text-[#1b6f3d]">from ${finalPrice}</span>
+                  </>
+                ) : (
+                  <span className="font-semibold text-black">from ${activeService.priceFrom}</span>
+                )}
+              </div>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -373,9 +482,10 @@ export function BookingModal({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-full bg-black px-6 py-3 text-xs font-medium text-white transition-transform hover:scale-[1.02]"
+                  disabled={submitting}
+                  className="rounded-full bg-black px-6 py-3 text-xs font-medium text-white transition-transform hover:scale-[1.02] disabled:opacity-50"
                 >
-                  Confirm reservation
+                  {submitting ? 'Saving...' : 'Confirm reservation'}
                 </button>
               </div>
             </div>
