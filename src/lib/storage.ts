@@ -192,11 +192,11 @@ export async function fetchAdminDashboard(): Promise<{
         }
       }
       if (res.ok) {
-        const data = (await res.json()) as { state: SalonState; bookings: BookingRecord[] }
+        const data = (await res.json()) as { state: SalonState | null; bookings: BookingRecord[] }
         return {
           authenticated: true,
-          state: data.state,
-          bookings: data.bookings,
+          state: data.state ?? readLocalState(),
+          bookings: data.bookings ?? [],
         }
       }
     }
