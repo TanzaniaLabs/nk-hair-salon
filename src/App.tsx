@@ -755,14 +755,14 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
                   <button
                     type="button"
                     onClick={() => setBagOpen(true)}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-black px-5 py-2.5 text-xs font-medium text-white transition-transform hover:scale-[1.02]"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-black px-5 py-2.5 text-xs font-medium text-white transition-transform hover:scale-[1.02]"
                   >
                     <span>Shopping Bag</span>
-                    <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold">
+                    <span className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold">
                       {bagTotalCount} {bagTotalCount === 1 ? 'item' : 'items'} · ${bagSubtotal}
                     </span>
                   </button>
@@ -826,11 +826,8 @@ export default function App() {
                             />
                           ) : (
                             <div
-                              className={`flex h-full w-full flex-col justify-between bg-gradient-to-br p-5 ${bgTone}`}
+                              className={`flex h-full w-full flex-col justify-end bg-gradient-to-br p-5 pt-12 ${bgTone}`}
                             >
-                              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] opacity-75">
-                                {product.category}
-                              </span>
                               <div className="font-serif text-xl italic leading-tight opacity-90">
                                 {product.name}
                               </div>
