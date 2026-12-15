@@ -36,11 +36,9 @@ export function ShopBagModal({
   onOrderPlaced,
   onClose,
 }: ShopBagModalProps) {
-  const [fulfillment, setFulfillment] = useState<'pickup' | 'delivery'>('pickup')
   const [clientName, setClientName] = useState('')
   const [clientEmail, setClientEmail] = useState('')
   const [clientPhone, setClientPhone] = useState('')
-  const [deliveryAddress, setDeliveryAddress] = useState('')
   const [promoCodeInput, setPromoCodeInput] = useState('')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -91,11 +89,11 @@ export function ShopBagModal({
         discountAmount,
         total,
         promoCode: matchedOffer?.code,
-        fulfillment,
+        fulfillment: 'pickup',
         clientName: clientName.trim(),
         clientEmail: clientEmail.trim(),
         clientPhone: clientPhone.trim(),
-        deliveryAddress: fulfillment === 'delivery' ? deliveryAddress.trim() : 'Salon Pickup',
+        deliveryAddress: 'In-Store Pickup',
         notes: notes.trim(),
       })
       setPlacedOrder(order)
@@ -123,7 +121,7 @@ export function ShopBagModal({
         `Customer: ${placedOrder.clientName}`,
         `Email: ${placedOrder.clientEmail}`,
         `Phone: ${placedOrder.clientPhone || 'N/A'}`,
-        `Fulfillment: ${placedOrder.fulfillment === 'pickup' ? 'Salon Pickup' : `Delivery (${placedOrder.deliveryAddress})`}`,
+        `Pickup: In-Store Pickup at ${salonName || SALON_NAME}`,
         ``,
         `Items:`,
         ...lines,
@@ -170,8 +168,8 @@ export function ShopBagModal({
           <div className="mt-6 space-y-5">
             <p className="text-sm leading-6 text-black/65">
               Thank you, <strong className="text-black">{placedOrder.clientName}</strong>. Your
-              boutique order has been logged for our team and we&apos;ll confirm pickup/shipping
-              shortly.
+              boutique order has been logged for our team and we&apos;ll notify you when it&apos;s
+              ready for in-store pickup.
             </p>
             <div className="rounded-2xl bg-[#f5f5f7] p-5 text-xs leading-6 text-black/75">
               <p>
@@ -182,10 +180,8 @@ export function ShopBagModal({
                 {placedOrder.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
               </p>
               <p>
-                <strong className="text-black">Fulfillment:</strong>{' '}
-                {placedOrder.fulfillment === 'pickup'
-                  ? 'Pickup at NK HAIR SALON'
-                  : `Delivery · ${placedOrder.deliveryAddress}`}
+                <strong className="text-black">Pickup:</strong> In-store pickup at NK HAIR SALON
+                (no shipping or delivery)
               </p>
               <p>
                 <strong className="text-black">Total:</strong> ${placedOrder.total}
@@ -278,29 +274,10 @@ export function ShopBagModal({
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setFulfillment('pickup')}
-                className={`rounded-xl border px-3 py-2.5 text-xs font-medium ${
-                  fulfillment === 'pickup'
-                    ? 'border-black bg-black text-white'
-                    : 'border-black/15 bg-white text-black/75'
-                }`}
-              >
-                Salon Pickup (Free)
-              </button>
-              <button
-                type="button"
-                onClick={() => setFulfillment('delivery')}
-                className={`rounded-xl border px-3 py-2.5 text-xs font-medium ${
-                  fulfillment === 'delivery'
-                    ? 'border-black bg-black text-white'
-                    : 'border-black/15 bg-white text-black/75'
-                }`}
-              >
-                Delivery / Shipping
-              </button>
+            <div className="rounded-2xl border border-black/10 bg-[#faf7f4] px-4 py-3 text-xs text-black/80">
+              <strong className="font-semibold text-black">In-Store Pickup Only</strong> — Reserve
+              online now and pick up in person at {salonName || SALON_NAME}. Shipping and delivery
+              are not offered.
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
@@ -337,20 +314,6 @@ export function ShopBagModal({
                 />
               </div>
             </div>
-
-            {fulfillment === 'delivery' && (
-              <div>
-                <label className="block text-xs font-medium text-black/70">Delivery address</label>
-                <input
-                  type="text"
-                  required
-                  value={deliveryAddress}
-                  onChange={(e) => setDeliveryAddress(e.target.value)}
-                  placeholder="Street address, city, state, ZIP"
-                  className="mt-1 w-full rounded-xl border border-black/15 px-3 py-2 text-base sm:text-sm"
-                />
-              </div>
-            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -395,7 +358,7 @@ export function ShopBagModal({
                 disabled={submitting}
                 className="rounded-full bg-black px-6 py-3 text-xs font-medium text-white disabled:opacity-50"
               >
-                {submitting ? 'Placing order...' : 'Place Order Request'}
+                {submitting ? 'Reserving order...' : 'Reserve for In-Store Pickup'}
               </button>
             </div>
           </form>

@@ -876,7 +876,7 @@ export function AdminDashboard({ onStateUpdated, onExitAdmin }: AdminDashboardPr
                             {order.status}
                           </span>
                           <span className="rounded-full bg-[#f5f5f7] px-2.5 py-0.5 text-[11px] font-medium text-black/70">
-                            {order.fulfillment === 'pickup' ? 'Salon Pickup' : 'Delivery'}
+                            {order.fulfillment === 'pickup' ? 'In-Store Pickup' : 'Delivery'}
                           </span>
                         </div>
                         <p className="text-xs text-black/75">

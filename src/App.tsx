@@ -751,7 +751,7 @@ export default function App() {
                     Hair extensions, wigs, handbags &amp; hair products.
                   </h2>
                   <p className="mt-3 max-w-[540px] text-[15px] leading-[1.6] text-black/65">
-                    Curated exclusively for women — raw bundling extensions, HD lace wigs, boutique handbags, accessories, shampoos, moisturizing lotions, and braiding gels available for salon pickup or delivery.
+                    Curated exclusively for women — raw bundling extensions, HD lace wigs, boutique handbags, accessories, shampoos, moisturizing lotions, and braiding gels available for in-store pickup only.
                   </p>
                 </div>
 
